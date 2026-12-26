@@ -1,4 +1,4 @@
- <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
@@ -6,6 +6,8 @@
   <meta name="theme-color" content="#0f172a" />
   <title>Panel Administrativo - Checador Digital</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
   <style>
     :root {
       --bg: #0f172a; --card: #1e293b; --border: #334155;
@@ -135,8 +137,9 @@
       <div class="topbar" style="margin-bottom:10px;">
         <h2 style="margin:0;">Registro de asistencias</h2>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button id="btn-export-resumen" class="btn-warn btn-sm">CSV Resumen Nómina</button>
-          <button id="btn-export-asist" class="btn-ok btn-sm">CSV Detalle (Auditoría)</button>
+          <button id="btn-export-pdf" class="btn-err btn-sm">PDF Oficial</button>
+          <button id="btn-export-resumen" class="btn-warn btn-sm">CSV Resumen</button>
+          <button id="btn-export-asist" class="btn-ok btn-sm">CSV Detalle</button>
         </div>
       </div>
 
@@ -204,8 +207,8 @@
 
     <!-- TAB 4: GEOCERCA Y PERSONAL -->
     <div id="sec-cfg" class="card hidden">
-      <h2>Reglas de puntualidad (para Resumen de Nómina)</h2>
-      <p>Define la hora oficial de entrada y tolerancia que se usarán al exportar el CSV de Resumen de Nómina.</p>
+      <h2>Reglas de puntualidad (para PDF y Resumen)</h2>
+      <p>Define la hora oficial de entrada y tolerancia que se usarán al exportar el PDF Oficial y el CSV de Resumen.</p>
       <div class="item-card">
         <div class="filters" style="margin-bottom:0;">
           <div>
@@ -303,6 +306,12 @@ function obtenerReglas() {
   };
 }
 
+async function calcularSHA256Texto(texto) {
+  const data = new TextEncoder().encode(texto);
+  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
 function descargarCSV(nombreArchivo, encabezados, filas) {
   const limpiar = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const lineas = [encabezados.map(limpiar).join(',')];
@@ -314,6 +323,75 @@ function descargarCSV(nombreArchivo, encabezados, filas) {
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
+}
+
+function generarFilasResumen() {
+  const reglas = obtenerReglas();
+  const [limH, limM] = reglas.horaEntrada.split(':').map(Number);
+  const limTotalMin = limH * 60 + limM;
+
+  const grupos = {};
+  cacheAsistencias.forEach(r => {
+    const dt = new Date(r.hora_servidor);
+    const fecha = fechaLocalISO(dt);
+    const clave = `${r.empleado_id}|${fecha}`;
+    if (!grupos[clave]) grupos[clave] = { empleado_id: r.empleado_id, fecha, eventos: [] };
+    grupos[clave].eventos.push({ ...r, _dt: dt });
+  });
+
+  const clavesOrdenadas = Object.keys(grupos).sort((a, b) => {
+    const ga = grupos[a], gb = grupos[b];
+    if (ga.fecha !== gb.fecha) return ga.fecha.localeCompare(gb.fecha);
+    const ea = (mapaEmpleados[ga.empleado_id]?.numero_empleado || '');
+    const eb = (mapaEmpleados[gb.empleado_id]?.numero_empleado || '');
+    return ea.localeCompare(eb);
+  });
+
+  return clavesOrdenadas.map(k => {
+    const g = grupos[k];
+    const emp = mapaEmpleados[g.empleado_id] || {};
+    g.eventos.sort((a, b) => a._dt - b._dt);
+
+    const ent = g.eventos.find(e => e.tipo_evento === 'entrada');
+    const sCom = g.eventos.find(e => e.tipo_evento === 'salida_comida');
+    const rCom = [...g.eventos].reverse().find(e => e.tipo_evento === 'regreso_comida');
+    const sal = [...g.eventos].reverse().find(e => e.tipo_evento === 'salida');
+
+    let minComida = 0;
+    if (sCom && rCom && rCom._dt > sCom._dt) {
+      minComida = Math.round((rCom._dt - sCom._dt) / 60000);
+    }
+
+    let horasNetas = '';
+    if (ent && sal && sal._dt > ent._dt) {
+      const totalMin = Math.round((sal._dt - ent._dt) / 60000) - minComida;
+      horasNetas = (Math.max(0, totalMin) / 60).toFixed(2);
+    }
+
+    let puntualidad = 'Sin entrada';
+    if (ent) {
+      const entMin = ent._dt.getHours() * 60 + ent._dt.getMinutes();
+      const diff = entMin - limTotalMin;
+      puntualidad = diff > reglas.tolerancia ? `Retardo (+${diff} min)` : 'Puntual';
+    }
+
+    let estatus = 'Revisar';
+    if (ent && sal) estatus = 'Completa';
+    else if (ent && !sal) estatus = 'Falta salida';
+    else if (!ent && sal) estatus = 'Falta entrada';
+
+    const campoCount = g.eventos.filter(e => !e.dentro_geocerca).length;
+    const notas = [...new Set(g.eventos.map(e => (e.nota_sitio || '').trim()).filter(Boolean))].join(' | ');
+
+    return [
+      g.fecha, emp.numero_empleado || '', emp.nombre_completo || '',
+      ent ? hora24Local(ent._dt) : '',
+      sCom ? hora24Local(sCom._dt) : '',
+      rCom ? hora24Local(rCom._dt) : '',
+      sal ? hora24Local(sal._dt) : '',
+      minComida || '', horasNetas, puntualidad, estatus, campoCount, notas
+    ];
+  });
 }
 
 $('btn-login').addEventListener('click', async () => {
@@ -348,9 +426,7 @@ function aplicarRangoRapido(tipo) {
   let ini = new Date(hoy);
   let fin = new Date(hoy);
 
-  if (tipo === 'hoy') {
-    // mismo día
-  } else if (tipo === '7d') {
+  if (tipo === '7d') {
     ini.setDate(hoy.getDate() - 7);
   } else if (tipo === 'q1') {
     ini = new Date(y, m, 1);
@@ -516,7 +592,112 @@ async function cargarAsistencias() {
   }).join('');
 }
 
-// EXPORTAR CSV DETALLE (AUDITORÍA + FÓRMULAS EXCEL)
+// EXPORTAR PDF OFICIAL CON SELLO SHA-256
+$('btn-export-pdf').addEventListener('click', async () => {
+  if (!cacheAsistencias.length) return alert('No hay asistencias en el filtro actual para generar el PDF.');
+  if (!window.jspdf || !window.jspdf.jsPDF) return alert('Aún está cargando el módulo PDF. Intenta de nuevo en 2 segundos.');
+
+  const btn = $('btn-export-pdf');
+  btn.disabled = true;
+  btn.textContent = 'Generando...';
+
+  try {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'letter' });
+    const reglas = obtenerReglas();
+    const resumenRows = generarFilasResumen();
+    const ordenados = [...cacheAsistencias].sort((a, b) => a.secuencia - b.secuencia);
+
+    const detalleRows = ordenados.map(r => {
+      const emp = mapaEmpleados[r.empleado_id] || {};
+      const dt = new Date(r.hora_servidor);
+      return [
+        r.secuencia,
+        fechaLocalISO(dt),
+        hora24Local(dt),
+        `${emp.numero_empleado || ''} ${emp.nombre_completo || ''}`.trim(),
+        r.tipo_evento.replace('_', ' ').toUpperCase(),
+        r.dentro_geocerca ? 'OFICINA' : 'CAMPO',
+        r.nota_sitio || '',
+        r.es_offline ? 'SI' : 'NO',
+        (r.hash_actual || '').slice(0, 20) + '...'
+      ];
+    });
+
+    const ahora = new Date();
+    const emisionTxt = `${fechaLocalISO(ahora)} ${hora24Local(ahora)}`;
+    const periodoTxt = `${$('f-inicio').value} al ${$('f-fin').value}`;
+    const cadenaFirma = ordenados.map(r => `${r.secuencia}|${r.hora_servidor}|${r.hash_actual}`).join('\n');
+    const selloDoc = await calcularSHA256Texto(`${periodoTxt}|${emisionTxt}|${cadenaFirma}`);
+
+    doc.setFillColor(15, 23, 42);
+    doc.rect(0, 0, 279.4, 24, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(14);
+    doc.setFont('helvetica', 'bold');
+    doc.text('REPORTE OFICIAL DE ASISTENCIA Y NÓMINA', 12, 10);
+    doc.setFontSize(8.5);
+    doc.setFont('helvetica', 'normal');
+    doc.text(`Periodo: ${periodoTxt}   |   Emitido: ${emisionTxt}   |   Por: ${adminEmp.nombre_completo} (${adminEmp.rol.toUpperCase()})`, 12, 16);
+    doc.text(`Regla puntualidad: ${reglas.horaEntrada} (+${reglas.tolerancia} min tol.)   |   Jornadas: ${resumenRows.length}   |   Marcas totales: ${ordenados.length}`, 12, 21);
+
+    doc.setTextColor(15, 23, 42);
+    doc.setFontSize(10.5);
+    doc.setFont('helvetica', 'bold');
+    doc.text('1. Resumen Diario para Nómina', 12, 31);
+
+    doc.autoTable({
+      startY: 34,
+      head: [['Fecha', 'No. Emp', 'Nombre', 'Entrada', 'Sal. Com', 'Reg. Com', 'Salida', 'Com(m)', 'Hrs Netas', 'Puntualidad', 'Estatus', 'Campo', 'Sitios / Notas']],
+      body: resumenRows,
+      theme: 'grid',
+      styles: { fontSize: 7.2, cellPadding: 1.8, overflow: 'linebreak' },
+      headStyles: { fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold' },
+      alternateRowStyles: { fillColor: [248, 250, 252] },
+      margin: { left: 12, right: 12, bottom: 18 }
+    });
+
+    let nextY = doc.lastAutoTable.finalY + 8;
+    if (nextY > 175) {
+      doc.addPage();
+      nextY = 16;
+    }
+    doc.setFontSize(10.5);
+    doc.setFont('helvetica', 'bold');
+    doc.text('2. Detalle de Auditoría (Sellos SHA-256 del Servidor)', 12, nextY);
+
+    doc.autoTable({
+      startY: nextY + 3,
+      head: [['Seq', 'Fecha', 'Hora (24h)', 'Empleado', 'Evento', 'Ubicación', 'Nota Sitio', 'Offline', 'Hash SHA-256']],
+      body: detalleRows,
+      theme: 'grid',
+      styles: { fontSize: 7.2, cellPadding: 1.8, overflow: 'linebreak' },
+      headStyles: { fillColor: [51, 65, 85], textColor: 255, fontStyle: 'bold' },
+      alternateRowStyles: { fillColor: [248, 250, 252] },
+      margin: { left: 12, right: 12, bottom: 18 }
+    });
+
+    const totalPags = doc.internal.getNumberOfPages();
+    for (let i = 1; i <= totalPags; i++) {
+      doc.setPage(i);
+      doc.setDrawColor(203, 213, 225);
+      doc.line(12, 203, 267.4, 203);
+      doc.setFontSize(7);
+      doc.setTextColor(71, 85, 105);
+      doc.text(`Sello Digital del Documento (SHA-256): ${selloDoc}`, 12, 208);
+      doc.text(`Página ${i} de ${totalPags}`, 267.4, 208, { align: 'right' });
+    }
+
+    doc.save(`reporte_oficial_${$('f-inicio').value}_a_${$('f-fin').value}.pdf`);
+  } catch (err) {
+    alert('Error al generar el PDF: ' + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'PDF Oficial';
+  }
+});
+
+// EXPORTAR CSV DETALLE
 $('btn-export-asist').addEventListener('click', () => {
   if (!cacheAsistencias.length) return alert('No hay asistencias en el filtro actual para exportar.');
   const headers = [
@@ -540,84 +721,16 @@ $('btn-export-asist').addEventListener('click', () => {
   descargarCSV(`asistencias_detalle_${$('f-inicio').value}_a_${$('f-fin').value}.csv`, headers, rows);
 });
 
-// EXPORTAR CSV RESUMEN DIARIO PARA NÓMINA
+// EXPORTAR CSV RESUMEN
 $('btn-export-resumen').addEventListener('click', () => {
   if (!cacheAsistencias.length) return alert('No hay asistencias en el filtro actual para generar el resumen.');
-  const reglas = obtenerReglas();
-  const [limH, limM] = reglas.horaEntrada.split(':').map(Number);
-  const limTotalMin = limH * 60 + limM;
-
-  const grupos = {};
-  cacheAsistencias.forEach(r => {
-    const dt = new Date(r.hora_servidor);
-    const fecha = fechaLocalISO(dt);
-    const clave = `${r.empleado_id}|${fecha}`;
-    if (!grupos[clave]) grupos[clave] = { empleado_id: r.empleado_id, fecha, eventos: [] };
-    grupos[clave].eventos.push({ ...r, _dt: dt });
-  });
-
   const headers = [
     'Fecha', 'No. Empleado', 'Nombre',
     'Entrada', 'Sal. Comida', 'Reg. Comida', 'Salida',
     'Min. Comida', 'Horas Netas', 'Puntualidad', 'Estatus Jornada',
     'Marcas en Campo', 'Sitios / Notas'
   ];
-
-  const clavesOrdenadas = Object.keys(grupos).sort((a, b) => {
-    const ga = grupos[a], gb = grupos[b];
-    if (ga.fecha !== gb.fecha) return ga.fecha.localeCompare(gb.fecha);
-    const ea = (mapaEmpleados[ga.empleado_id]?.numero_empleado || '');
-    const eb = (mapaEmpleados[gb.empleado_id]?.numero_empleado || '');
-    return ea.localeCompare(eb);
-  });
-
-  const rows = clavesOrdenadas.map(k => {
-    const g = grupos[k];
-    const emp = mapaEmpleados[g.empleado_id] || {};
-    g.eventos.sort((a, b) => a._dt - b._dt);
-
-    const ent = g.eventos.find(e => e.tipo_evento === 'entrada');
-    const sCom = g.eventos.find(e => e.tipo_evento === 'salida_comida');
-    const rCom = [...g.eventos].reverse().find(e => e.tipo_evento === 'regreso_comida');
-    const sal = [...g.eventos].reverse().find(e => e.tipo_evento === 'salida');
-
-    let minComida = 0;
-    if (sCom && rCom && rCom._dt > sCom._dt) {
-      minComida = Math.round((rCom._dt - sCom._dt) / 60000);
-    }
-
-    let horasNetas = '';
-    if (ent && sal && sal._dt > ent._dt) {
-      const totalMin = Math.round((sal._dt - ent._dt) / 60000) - minComida;
-      horasNetas = (Math.max(0, totalMin) / 60).toFixed(2);
-    }
-
-    let puntualidad = 'Sin entrada';
-    if (ent) {
-      const entMin = ent._dt.getHours() * 60 + ent._dt.getMinutes();
-      const diff = entMin - limTotalMin;
-      puntualidad = diff > reglas.tolerancia ? `Retardo (+${diff} min)` : 'Puntual';
-    }
-
-    let estatus = 'Revisar';
-    if (ent && sal) estatus = 'Completa';
-    else if (ent && !sal) estatus = 'Falta salida';
-    else if (!ent && sal) estatus = 'Falta entrada';
-
-    const campoCount = g.eventos.filter(e => !e.dentro_geocerca).length;
-    const notas = [...new Set(g.eventos.map(e => (e.nota_sitio || '').trim()).filter(Boolean))].join(' | ');
-
-    return [
-      g.fecha, emp.numero_empleado || '', emp.nombre_completo || '',
-      ent ? hora24Local(ent._dt) : '',
-      sCom ? hora24Local(sCom._dt) : '',
-      rCom ? hora24Local(rCom._dt) : '',
-      sal ? hora24Local(sal._dt) : '',
-      minComida || '', horasNetas, puntualidad, estatus, campoCount, notas
-    ];
-  });
-
-  descargarCSV(`resumen_nomina_${$('f-inicio').value}_a_${$('f-fin').value}.csv`, headers, rows);
+  descargarCSV(`resumen_nomina_${$('f-inicio').value}_a_${$('f-fin').value}.csv`, headers, generarFilasResumen());
 });
 
 async function cargarAusencias() {
@@ -649,7 +762,7 @@ function renderAusencias() {
     return;
   }
 
-  const nombres = { VAC: 'Vacaciones', PCG: 'Permiso c/ goce', PSG: 'Permiso s/ goce', INC: 'Incapacidad IMSS' };
+  const nombres = { VAC: 'Vacaciones', PCG: 'Permiso', PSG: 'Permiso', INC: 'Incapacidad IMSS' };
   $('lista-aus').innerHTML = visibles.map(a => {
     const emp = mapaEmpleados[a.empleado_id] || { nombre_completo: 'Empleado', numero_empleado: '' };
     const cls = a.estatus === 'aprobada' ? 'b-ok' : a.estatus === 'rechazada' ? 'b-err' : 'b-warn';
@@ -680,11 +793,12 @@ function renderAusencias() {
 
 $('btn-export-aus').addEventListener('click', () => {
   if (!cacheAusencias.length) return alert('No hay solicitudes para exportar.');
-  const headers = ['No. Empleado', 'Nombre', 'Clave', 'Fecha Inicio', 'Fecha Fin', 'Días Naturales', 'Folio IMSS', 'Motivo', 'Estatus', 'Comentario'];
+  const nombres = { VAC: 'Vacaciones', PCG: 'Permiso', PSG: 'Permiso', INC: 'Incapacidad IMSS' };
+  const headers = ['No. Empleado', 'Nombre', 'Tipo', 'Fecha Inicio', 'Fecha Fin', 'Días Naturales', 'Folio IMSS', 'Motivo', 'Estatus', 'Comentario'];
   const rows = cacheAusencias.map(a => {
     const emp = mapaEmpleados[a.empleado_id] || {};
     return [
-      emp.numero_empleado || '', emp.nombre_completo || '', a.clave,
+      emp.numero_empleado || '', emp.nombre_completo || '', nombres[a.clave] || a.clave,
       a.fecha_inicio, a.fecha_fin, diasInclusivos(a.fecha_inicio, a.fecha_fin),
       a.folio_imss || '', a.motivo || '', a.estatus, a.comentario_resolucion || ''
     ];
