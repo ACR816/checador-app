@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Panel Administrativo - Checador Digital</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #0f172a; --card: #1e293b; --border: #334155;
+      --text: #f8fafc; --muted: #94a3b8;
+      --ok: #10b981; --warn: #f59e0b; --err: #ef4444; --pri: #3b82f6;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; padding: 14px; }
+    .container { max-width: 960px; margin: 0 auto; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+    h1, h2, h3 { margin: 0 0 10px; }
+    h1 { font-size: 1.3rem; }
+    h2 { font-size: 1.05rem; }
+    p { margin: 0 0 10px; color: var(--muted); font-size: 0.9rem; line-height: 1.4; }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin: 8px 0 4px; }
+    input, select {
+      width: 100%; padding: 10px; border-radius: 10px; border: 1px solid var(--border);
+      background: #0b1220; color: var(--text); font-size: 0.92rem;
+    }
+    button {
+      padding: 10px 14px; border: none; border-radius: 10px; font-weight: 700;
+      font-size: 0.88rem; cursor: pointer; color: #fff; background: var(--pri);
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-full { width: 100%; padding: 13px; }
+    .btn-ok { background: var(--ok); }
+    .btn-warn { background: var(--warn); color: #0f172a; }
+    .btn-err { background: var(--err); }
+    .btn-sec { background: #334155; }
+    .btn-sm { padding: 6px 10px; font-size: 0.78rem; border-radius: 8px; }
+    .hidden { display: none !important; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+    .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+    .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; text-align: center; }
+    .kpi .num { font-size: 1.5rem; font-weight: 800; color: #fff; }
+    .kpi .lbl { font-size: 0.74rem; color: var(--muted); margin-top: 2px; }
+    .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 14px; }
+    .tabs button { padding: 10px 6px; font-size: 0.8rem; background: var(--card); border: 1px solid var(--border); }
+    .tabs button.active { background: var(--pri); border-color: var(--pri); }
+    .filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; align-items: end; margin-bottom: 12px; }
+    .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; }
+    .b-ok { background: rgba(16,185,129,.18); color: #34d399; }
+    .b-warn { background: rgba(245,158,11,.18); color: #fbbf24; }
+    .b-err { background: rgba(239,68,68,.18); color: #f87171; }
+    .b-info { background: rgba(59,130,246,.2); color: #60a5fa; }
+    .status-box { padding: 10px 12px; border-radius: 10px; font-size: 0.86rem; margin-top: 10px; }
+    .item-card {
+      background: #0b1220; border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px; margin-bottom: 10px;
+    }
+    .item-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+    .item-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; align-items: center; }
+    .small { font-size: 0.8rem; color: var(--muted); }
+    a.link-btn {
+      display: inline-block; text-decoration: none; padding: 6px 10px; border-radius: 8px;
+      font-size: 0.78rem; font-weight: 700; background: #334155; color: #fff;
+    }
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(0,0,0,.82); display: flex;
+      align-items: center; justify-content: center; padding: 16px; z-index: 99;
+    }
+    .modal-box {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 14px; max-width: 480px; width: 100%; text-align: center;
+    }
+    .modal-box img { max-width: 100%; max-height: 70vh; border-radius: 10px; margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- LOGIN -->
+  <div id="view-login" class="card" style="max-width:440px; margin:30px auto;">
+    <h1>Panel de Dirección y Nómina</h1>
+    <p>Acceso exclusivo para dueños y contadores autorizados.</p>
+    <label>Correo electrónico</label>
+    <input id="login-email" type="email" placeholder="dueno@empresa.com" autocomplete="username" />
+    <label>Contraseña</label>
+    <input id="login-pass" type="password" placeholder="••••••••" autocomplete="current-password" />
+    <div style="margin-top:14px;">
+      <button id="btn-login" class="btn-full">Entrar al panel</button>
+    </div>
+    <div id="login-msg" class="status-box hidden"></div>
+  </div>
+
+  <!-- PANEL PRINCIPAL -->
+  <div id="view-panel" class="hidden">
+    <div class="topbar">
+      <div>
+        <strong id="admin-nombre" style="font-size:1.1rem;">Panel Administrativo</strong><br />
+        <span id="admin-rol" class="small"></span>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <a href="./index.html" class="link-btn">Ir al checador</a>
+        <button id="btn-refrescar" class="btn-sec btn-sm">Actualizar</button>
+        <button id="btn-logout" class="btn-err btn-sm">Salir</button>
+      </div>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi">
+        <div id="kpi-hoy" class="num">0</div>
+        <div class="lbl">Checadas hoy</div>
+      </div>
+      <div class="kpi">
+        <div id="kpi-aus" class="num" style="color:#fbbf24;">0</div>
+        <div class="lbl">Vacaciones pend.</div>
+      </div>
+      <div class="kpi">
+        <div id="kpi-corr" class="num" style="color:#60a5fa;">0</div>
+        <div class="lbl">Correcciones pend.</div>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button id="tab-asist" class="active">Asistencias</button>
+      <button id="tab-aus">Vacaciones</button>
+      <button id="tab-corr">Correcciones</button>
+      <button id="tab-cfg">Geocerca / Staff</button>
+    </div>
+
+    <!-- TAB 1: ASISTENCIAS -->
+    <div id="sec-asist" class="card">
+      <div class="topbar" style="margin-bottom:8px;">
+        <h2 style="margin:0;">Registro de asistencias</h2>
+        <button id="btn-export-asist" class="btn-ok btn-sm">Descargar CSV (Excel)</button>
+      </div>
+      <div class="filters">
+        <div>
+          <label>Desde</label>
+          <input id="f-inicio" type="date" />
+        </div>
+        <div>
+          <label>Hasta</label>
+          <input id="f-fin" type="date" />
+        </div>
+        <div>
+          <label>Empleado</label>
+          <select id="f-emp"><option value="">Todos</option></select>
+        </div>
+        <div>
+          <button id="btn-filtrar" class="btn-full" style="padding:10px;">Filtrar</button>
+        </div>
+      </div>
+      <div id="lista-asist"><p>Cargando asistencias...</p></div>
+    </div>
+
+    <!-- TAB 2: VACACIONES Y PERMISOS -->
+    <div id="sec-aus" class="card hidden">
+      <div class="topbar" style="margin-bottom:8px;">
+        <h2 style="margin:0;">Solicitudes de vacaciones, permisos e IMSS</h2>
+        <button id="btn-export-aus" class="btn-ok btn-sm">Exportar CSV</button>
+      </div>
+      <div id="aus-admin-msg" class="status-box hidden"></div>
+      <div id="lista-aus" style="margin-top:10px;"><p>Cargando solicitudes...</p></div>
+    </div>
+
+    <!-- TAB 3: CORRECCIONES -->
+    <div id="sec-corr" class="card hidden">
+      <h2>Solicitudes de corrección de checada</h2>
+      <div id="corr-admin-msg" class="status-box hidden"></div>
+      <div id="lista-corr" style="margin-top:10px;"><p>Cargando correcciones...</p></div>
+    </div>
+
+    <!-- TAB 4: GEOCERCA Y PERSONAL -->
+    <div id="sec-cfg" class="card hidden">
+      <h2>Ubicación de oficina (Geocerca)</h2>
+      <p>Define el punto central y el radio en metros para detectar si el personal checa en oficina o en campo.</p>
+      <div id="box-geocercas"><p>Cargando geocercas...</p></div>
+      <div id="geo-msg" class="status-box hidden"></div>
+
+      <h2 style="margin-top:20px;">Personal dado de alta</h2>
+      <div id="lista-staff"><p>Cargando personal...</p></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- MODAL VISOR DE EVIDENCIA -->
+<div id="modal-foto" class="modal-bg hidden">
+  <div class="modal-box">
+    <h3 id="modal-titulo" style="font-size:0.95rem;">Evidencia</h3>
+    <img id="modal-img" src="" alt="Evidencia" />
+    <div style="display:flex; gap:8px; justify-content:center;">
+      <a id="modal-abrir" href="#" target="_blank" class="link-btn">Abrir original</a>
+      <button id="modal-cerrar" class="btn-err btn-sm">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const SUPABASE_URL = 'https://wqtltdxhvljnvyzhrmdg.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_UbNekNZ5JNLseTnFeV3vkA_1E6qQ6as';
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+let adminEmp = null;
+let esDueno = false;
+let mapaEmpleados = {};
+let cacheAsistencias = [];
+let cacheAusencias = [];
+
+const $ = (id) => document.getElementById(id);
+
+function esc(txt) {
+  return String(txt ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+function mostrarMsg(id, texto, tipo = 'ok') {
+  const el = $(id);
+  el.textContent = texto;
+  el.className = 'status-box ' + (tipo === 'ok' ? 'b-ok' : tipo === 'warn' ? 'b-warn' : 'b-err');
+  el.classList.remove('hidden');
+}
+
+function fechaLocalISO(d = new Date()) {
+  const off = d.getTimezoneOffset() * 60000;
+  return new Date(d.getTime() - off).toISOString().slice(0, 10);
+}
+
+function descargarCSV(nombreArchivo, encabezados, filas) {
+  const limpiar = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const lineas = [encabezados.map(limpiar).join(',')];
+  filas.forEach(f => lineas.push(f.map(limpiar).join(',')));
+  const blob = new Blob(['\uFEFF' + lineas.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = nombreArchivo;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+$('btn-login').addEventListener('click', async () => {
+  const email = $('login-email').value.trim();
+  const password = $('login-pass').value;
+  if (!email || !password) return mostrarMsg('login-msg', 'Ingresa correo y contraseña.', 'err');
+  $('btn-login').disabled = true;
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  $('btn-login').disabled = false;
+  if (error) return mostrarMsg('login-msg', 'Error: ' + error.message, 'err');
+  await verificarSesion();
+});
+
+$('btn-logout').addEventListener('click', async () => {
+  await sb.auth.signOut();
+  $('view-panel').classList.add('hidden');
+  $('view-login').classList.remove('hidden');
+});
+
+async function verificarSesion() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) {
+    $('view-panel').classList.add('hidden');
+    $('view-login').classList.remove('hidden');
+    return;
+  }
+
+  const { data: emp, error } = await sb
+    .from('empleados')
+    .select('*')
+    .eq('auth_user_id', session.user.id)
+    .single();
+
+  if (error || !emp) {
+    mostrarMsg('login-msg', 'No se encontró tu perfil de empleado en la base de datos.', 'err');
+    return;
+  }
+
+  if (!['dueno', 'contador'].includes(emp.rol)) {
+    await sb.auth.signOut();
+    mostrarMsg('login-msg', 'Acceso denegado: este panel es exclusivo para Dirección o Contabilidad.', 'err');
+    return;
+  }
+
+  adminEmp = emp;
+  esDueno = emp.rol === 'dueno';
+  $('admin-nombre').textContent = emp.nombre_completo;
+  $('admin-rol').textContent = `Rol: ${emp.rol.toUpperCase()} · ${esDueno ? 'Control total' : 'Solo lectura y reportes'}`;
+
+  const hoy = new Date();
+  const hace7 = new Date();
+  hace7.setDate(hoy.getDate() - 7);
+  $('f-inicio').value = fechaLocalISO(hace7);
+  $('f-fin').value = fechaLocalISO(hoy);
+
+  $('view-login').classList.add('hidden');
+  $('view-panel').classList.remove('hidden');
+
+  await cargarTodo();
+}
+
+async function cargarTodo() {
+  await cargarEmpleados();
+  await Promise.all([
+    cargarAsistencias(),
+    cargarAusencias(),
+    cargarCorrecciones(),
+    cargarGeocercas()
+  ]);
+}
+
+$('btn-refrescar').addEventListener('click', cargarTodo);
+$('btn-filtrar').addEventListener('click', cargarAsistencias);
+
+async function cargarEmpleados() {
+  const { data, error } = await sb
+    .from('empleados')
+    .select('*')
+    .order('numero_empleado', { ascending: true });
+
+  if (error || !data) return;
+  mapaEmpleados = {};
+  const sel = $('f-emp');
+  const valorPrevio = sel.value;
+  sel.innerHTML = '<option value="">Todos</option>';
+
+  data.forEach(e => {
+    mapaEmpleados[e.id] = e;
+    const opt = document.createElement('option');
+    opt.value = e.id;
+    opt.textContent = `${e.numero_empleado} - ${e.nombre_completo}`;
+    sel.appendChild(opt);
+  });
+  sel.value = valorPrevio;
+
+  $('lista-staff').innerHTML = data.map(e => `
+    <div class="item-card">
+      <div class="item-head">
+        <div>
+          <strong>${esc(e.nombre_completo)}</strong>
+          <div class="small">${esc(e.numero_empleado)} · Modalidad: ${esc((e.modalidad || '').toUpperCase())}</div>
+        </div>
+        <span class="badge ${e.rol === 'dueno' ? 'b-info' : e.rol === 'contador' ? 'b-warn' : 'b-ok'}">${esc(e.rol)}</span>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function cargarAsistencias() {
+  const ini = $('f-inicio').value;
+  const fin = $('f-fin').value;
+  const empId = $('f-emp').value;
+
+  let q = sb.from('asistencias').select('*').order('secuencia', { ascending: false }).limit(200);
+  if (ini) q = q.gte('hora_servidor', new Date(ini + 'T00:00:00').toISOString());
+  if (fin) q = q.lte('hora_servidor', new Date(fin + 'T23:59:59.999').toISOString());
+  if (empId) q = q.eq('empleado_id', empId);
+
+  const { data, error } = await q;
+  if (error) {
+    $('lista-asist').innerHTML = `<p style="color:#f87171;">Error cargando asistencias: ${esc(error.message)}</p>`;
+    return;
+  }
+
+  cacheAsistencias = data || [];
+  const hoyStr = fechaLocalISO();
+  const hoyCount = cacheAsistencias.filter(r => fechaLocalISO(new Date(r.hora_servidor)) === hoyStr).length;
+  $('kpi-hoy').textContent = hoyCount;
+
+  if (!cacheAsistencias.length) {
+    $('lista-asist').innerHTML = '<p>Sin checadas registradas en este rango de fechas.</p>';
+    return;
+  }
+
+  $('lista-asist').innerHTML = cacheAsistencias.map(r => {
+    const emp = mapaEmpleados[r.empleado_id] || { nombre_completo: 'Empleado', numero_empleado: '' };
+    const fechaTxt = new Date(r.hora_servidor).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'medium' });
+    const badgeUbi = r.dentro_geocerca
+      ? '<span class="badge b-ok">En oficina</span>'
+      : '<span class="badge b-warn">En campo</span>';
+    const mapsUrl = (r.latitud && r.longitud)
+      ? `https://www.google.com/maps?q=${r.latitud},${r.longitud}` : null;
+
+    return `<div class="item-card">
+      <div class="item-head">
+        <div>
+          <strong>${esc(emp.nombre_completo)}</strong> <span class="small">(${esc(emp.numero_empleado)})</span><br />
+          <span style="font-weight:700; color:#60a5fa;">${esc(r.tipo_evento.replace('_', ' ').toUpperCase())}</span>
+          <span class="small"> · ${esc(fechaTxt)}${r.es_offline ? ' · OFFLINE' : ''}</span>
+          <div class="small" style="margin-top:4px;">Sitio: ${esc(r.nota_sitio || 'Sin nota')} · SHA-256: <span style="color:#34d399;">${esc((r.hash_actual || '').slice(0, 12))}...</span></div>
+        </div>
+        ${badgeUbi}
+      </div>
+      <div class="item-actions">
+        ${r.foto_path ? `<button class="btn-sec btn-sm btn-ver-archivo" data-path="${esc(r.foto_path)}" data-titulo="Selfie - ${esc(emp.nombre_completo)}">Ver selfie</button>` : ''}
+        ${mapsUrl ? `<a class="link-btn" href="${mapsUrl}" target="_blank">Ver en Maps</a>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+$('btn-export-asist').addEventListener('click', () => {
+  if (!cacheAsistencias.length) return alert('No hay asistencias en el filtro actual para exportar.');
+  const headers = ['Secuencia', 'No. Empleado', 'Nombre', 'Evento', 'Fecha/Hora Servidor', 'En Oficina', 'Nota Sitio', 'Latitud', 'Longitud', 'Offline', 'Hash SHA-256'];
+  const rows = cacheAsistencias.map(r => {
+    const emp = mapaEmpleados[r.empleado_id] || {};
+    return [
+      r.secuencia, emp.numero_empleado || '', emp.nombre_completo || '',
+      r.tipo_evento, new Date(r.hora_servidor).toLocaleString('es-MX'),
+      r.dentro_geocerca ? 'SI' : 'NO', r.nota_sitio || '',
+      r.latitud || '', r.longitud || '', r.es_offline ? 'SI' : 'NO', r.hash_actual || ''
+    ];
+  });
+  descargarCSV(`asistencias_${$('f-inicio').value}_a_${$('f-fin').value}.csv`, headers, rows);
+});
+
+async function cargarAusencias() {
+  const { data, error } = await sb
+    .from('solicitudes_ausencia')
+    .select('*')
+    .order('creado_en', { ascending: false })
+    .limit(100);
+
+  if (error) {
+    $('lista-aus').innerHTML = `<p style="color:#f87171;">Error: ${esc(error.message)}</p>`;
+    return;
+  }
+
+  cacheAusencias = data || [];
+  $('kpi-aus').textContent = cacheAusencias.filter(a => a.estatus === 'pendiente').length;
+
+  if (!cacheAusencias.length) {
+    $('lista-aus').innerHTML = '<p>No hay solicitudes de vacaciones ni permisos todavía.</p>';
+    return;
+  }
+
+  const nombres = { VAC: 'Vacaciones', PCG: 'Permiso c/ goce', PSG: 'Permiso s/ goce', INC: 'Incapacidad IMSS' };
+  $('lista-aus').innerHTML = cacheAusencias.map(a => {
+    const emp = mapaEmpleados[a.empleado_id] || { nombre_completo: 'Empleado', numero_empleado: '' };
+    const cls = a.estatus === 'aprobada' ? 'b-ok' : a.estatus === 'rechazada' ? 'b-err' : 'b-warn';
+    const controles = (esDueno && a.estatus === 'pendiente') ? `
+      <input id="com-aus-${a.id}" type="text" placeholder="Comentario opcional de Dirección..." style="margin-top:8px;" />
+      <div class="item-actions">
+        <button class="btn-ok btn-sm btn-res-aus" data-id="${a.id}" data-est="aprobada">Aprobar</button>
+        <button class="btn-err btn-sm btn-res-aus" data-id="${a.id}" data-est="rechazada">Rechazar</button>
+        ${a.comprobante_path ? `<button class="btn-sec btn-sm btn-ver-archivo" data-path="${esc(a.comprobante_path)}" data-titulo="Comprobante - ${esc(emp.nombre_completo)}">Ver comprobante</button>` : ''}
+      </div>
+    ` : (a.comprobante_path ? `<div class="item-actions"><button class="btn-sec btn-sm btn-ver-archivo" data-path="${esc(a.comprobante_path)}" data-titulo="Comprobante - ${esc(emp.nombre_completo)}">Ver comprobante</button></div>` : '');
+
+    return `<div class="item-card">
+      <div class="item-head">
+        <div>
+          <strong>${esc(emp.nombre_completo)}</strong> · <span style="color:#60a5fa;">${esc(nombres[a.clave] || a.clave)}</span>
+          <div class="small">Del <strong>${esc(a.fecha_inicio)}</strong> al <strong>${esc(a.fecha_fin)}</strong>${a.folio_imss ? ' · Folio IMSS: ' + esc(a.folio_imss) : ''}</div>
+          ${a.motivo ? `<div class="small" style="margin-top:4px;">Motivo: ${esc(a.motivo)}</div>` : ''}
+          ${a.comentario_resolucion ? `<div class="small" style="color:#34d399; margin-top:4px;">Resolución: ${esc(a.comentario_resolucion)}</div>` : ''}
+        </div>
+        <span class="badge ${cls}">${esc(a.estatus)}</span>
+      </div>
+      ${controles}
+    </div>`;
+  }).join('');
+}
+
+$('btn-export-aus').addEventListener('click', () => {
+  if (!cacheAusencias.length) return alert('No hay solicitudes para exportar.');
+  const headers = ['No. Empleado', 'Nombre', 'Clave', 'Fecha Inicio', 'Fecha Fin', 'Folio IMSS', 'Motivo', 'Estatus', 'Comentario'];
+  const rows = cacheAusencias.map(a => {
+    const emp = mapaEmpleados[a.empleado_id] || {};
+    return [
+      emp.numero_empleado || '', emp.nombre_completo || '', a.clave,
+      a.fecha_inicio, a.fecha_fin, a.folio_imss || '', a.motivo || '',
+      a.estatus, a.comentario_resolucion || ''
+    ];
+  });
+  descargarCSV(`vacaciones_permisos_${fechaLocalISO()}.csv`, headers, rows);
+});
+
+async function cargarCorrecciones() {
+  const { data, error } = await sb
+    .from('solicitudes_correccion')
+    .select('*')
+    .order('creado_en', { ascending: false })
+    .limit(100);
+
+  if (error) {
+    $('lista-corr').innerHTML = `<p style="color:#f87171;">Error: ${esc(error.message)}</p>`;
+    return;
+  }
+
+  const lista = data || [];
+  $('kpi-corr').textContent = lista.filter(c => c.estatus === 'pendiente').length;
+
+  if (!lista.length) {
+    $('lista-corr').innerHTML = '<p>No hay solicitudes de corrección registradas.</p>';
+    return;
+  }
+
+  $('lista-corr').innerHTML = lista.map(c => {
+    const emp = mapaEmpleados[c.empleado_id] || { nombre_completo: 'Empleado', numero_empleado: '' };
+    const cls = c.estatus === 'aprobada' ? 'b-ok' : c.estatus === 'rechazada' ? 'b-err' : 'b-warn';
+    const fReal = new Date(c.fecha_hora_real).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' });
+    const botones = (esDueno && c.estatus === 'pendiente') ? `
+      <div class="item-actions">
+        <button class="btn-ok btn-sm btn-res-corr" data-id="${c.id}" data-est="aprobada">Aprobar</button>
+        <button class="btn-err btn-sm btn-res-corr" data-id="${c.id}" data-est="rechazada">Rechazar</button>
+      </div>
+    ` : '';
+
+    return `<div class="item-card">
+      <div class="item-head">
+        <div>
+          <strong>${esc(emp.nombre_completo)}</strong> · <span style="color:#60a5fa;">${esc(c.tipo_evento.replace('_', ' ').toUpperCase())}</span>
+          <div class="small">Hora real solicitada: <strong>${esc(fReal)}</strong></div>
+          <div class="small" style="margin-top:4px;">Motivo: ${esc(c.motivo)}</div>
+        </div>
+        <span class="badge ${cls}">${esc(c.estatus)}</span>
+      </div>
+      ${botones}
+    </div>`;
+  }).join('');
+}
+
+async function cargarGeocercas() {
+  const { data, error } = await sb.from('ubicaciones_geocerca').select('*');
+  if (error || !data || !data.length) {
+    $('box-geocercas').innerHTML = '<p>No se encontraron geocercas registradas.</p>';
+    return;
+  }
+
+  $('box-geocercas').innerHTML = data.map(g => `
+    <div class="item-card">
+      <strong>${esc(g.nombre || 'Oficina principal')}</strong>
+      <div class="filters" style="margin-top:8px;">
+        <div>
+          <label>Latitud</label>
+          <input id="geo-lat-${g.id}" type="number" step="any" value="${g.latitud}" ${esDueno ? '' : 'disabled'} />
+        </div>
+        <div>
+          <label>Longitud</label>
+          <input id="geo-lng-${g.id}" type="number" step="any" value="${g.longitud}" ${esDueno ? '' : 'disabled'} />
+        </div>
+        <div>
+          <label>Radio (metros)</label>
+          <input id="geo-rad-${g.id}" type="number" value="${g.radio_metros}" ${esDueno ? '' : 'disabled'} />
+        </div>
+      </div>
+      ${esDueno ? `
+      <div class="item-actions">
+        <button class="btn-ok btn-sm btn-guardar-geo" data-id="${g.id}">Guardar geocerca</button>
+        <button class="btn-sec btn-sm btn-gps-geo" data-id="${g.id}">Usar mi ubicación actual</button>
+      </div>` : ''}
+    </div>
+  `).join('');
+}
+
+document.addEventListener('click', async (e) => {
+  const btnFoto = e.target.closest('.btn-ver-archivo');
+  if (btnFoto) {
+    const path = btnFoto.dataset.path;
+    const titulo = btnFoto.dataset.titulo || 'Evidencia';
+    btnFoto.disabled = true;
+    const { data, error } = await sb.storage.from('evidencias-asistencia').createSignedUrl(path, 300);
+    btnFoto.disabled = false;
+    if (error || !data) return alert('No se pudo abrir la evidencia: ' + (error?.message || 'Error'));
+    if (path.toLowerCase().endsWith('.pdf')) {
+      window.open(data.signedUrl, '_blank');
+    } else {
+      $('modal-titulo').textContent = titulo;
+      $('modal-img').src = data.signedUrl;
+      $('modal-abrir').href = data.signedUrl;
+      $('modal-foto').classList.remove('hidden');
+    }
+    return;
+  }
+
+  const btnAus = e.target.closest('.btn-res-aus');
+  if (btnAus) {
+    const id = btnAus.dataset.id;
+    const estatus = btnAus.dataset.est;
+    const comentario = $(`com-aus-${id}`)?.value.trim() || null;
+    btnAus.disabled = true;
+    const { error } = await sb.from('solicitudes_ausencia')
+      .update({ estatus, comentario_resolucion: comentario })
+      .eq('id', id);
+    btnAus.disabled = false;
+    if (error) return mostrarMsg('aus-admin-msg', 'Error: ' + error.message, 'err');
+    mostrarMsg('aus-admin-msg', `✓ Solicitud marcada como ${estatus}.`, 'ok');
+    cargarAusencias();
+    return;
+  }
+
+  const btnCorr = e.target.closest('.btn-res-corr');
+  if (btnCorr) {
+    const id = btnCorr.dataset.id;
+    const estatus = btnCorr.dataset.est;
+    btnCorr.disabled = true;
+    const { error } = await sb.from('solicitudes_correccion')
+      .update({ estatus })
+      .eq('id', id);
+    btnCorr.disabled = false;
+    if (error) return mostrarMsg('corr-admin-msg', 'Error: ' + error.message, 'err');
+    mostrarMsg('corr-admin-msg', `✓ Corrección marcada como ${estatus}.`, 'ok');
+    cargarCorrecciones();
+    return;
+  }
+
+  const btnGps = e.target.closest('.btn-gps-geo');
+  if (btnGps) {
+    const id = btnGps.dataset.id;
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        $(`geo-lat-${id}`).value = pos.coords.latitude.toFixed(6);
+        $(`geo-lng-${id}`).value = pos.coords.longitude.toFixed(6);
+        mostrarMsg('geo-msg', 'Coordenadas tomadas de tu GPS actual. Presiona "Guardar geocerca" para aplicar.', 'warn');
+      },
+      err => mostrarMsg('geo-msg', 'No se pudo obtener el GPS: ' + err.message, 'err'),
+      { enableHighAccuracy: true }
+    );
+    return;
+  }
+
+  const btnSaveGeo = e.target.closest('.btn-guardar-geo');
+  if (btnSaveGeo) {
+    const id = btnSaveGeo.dataset.id;
+    const latitud = parseFloat($(`geo-lat-${id}`).value);
+    const longitud = parseFloat($(`geo-lng-${id}`).value);
+    const radio_metros = parseInt($(`geo-rad-${id}`).value, 10);
+    if (isNaN(latitud) || isNaN(longitud) || isNaN(radio_metros)) {
+      return mostrarMsg('geo-msg', 'Verifica que latitud, longitud y radio sean números válidos.', 'err');
+    }
+    btnSaveGeo.disabled = true;
+    const { error } = await sb.from('ubicaciones_geocerca')
+      .update({ latitud, longitud, radio_metros })
+      .eq('id', id);
+    btnSaveGeo.disabled = false;
+    if (error) return mostrarMsg('geo-msg', 'Error: ' + error.message, 'err');
+    mostrarMsg('geo-msg', '✓ Geocerca actualizada correctamente.', 'ok');
+  }
+});
+
+$('modal-cerrar').addEventListener('click', () => {
+  $('modal-foto').classList.add('hidden');
+  $('modal-img').src = '';
+});
+
+const tabs = {
+  'tab-asist': 'sec-asist',
+  'tab-aus': 'sec-aus',
+  'tab-corr': 'sec-corr',
+  'tab-cfg': 'sec-cfg'
+};
+Object.keys(tabs).forEach(t => {
+  $(t).addEventListener('click', () => {
+    Object.keys(tabs).forEach(k => {
+      $(k).classList.toggle('active', k === t);
+      $(tabs[k]).classList.toggle('hidden', k !== t);
+    });
+  });
+});
+
+verificarSesion();
+</script>
+</body>
+</html>
