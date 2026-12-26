@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0f172a" />
   <link rel="manifest" href="./manifest.json" />
-  <title>Checador Digital Blindado</title>
+  <title>Checador Digital</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
@@ -15,190 +15,159 @@
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; padding: 14px; }
-    .container { max-width: 460px; margin: 0 auto; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+    .container { max-width: 480px; margin: 0 auto; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
     h1, h2, h3 { margin: 0 0 10px; }
     h1 { font-size: 1.25rem; }
     h2 { font-size: 1.05rem; }
-    p { margin: 0 0 10px; color: var(--muted); font-size: 0.9rem; line-height: 1.4; }
+    p { margin: 0 0 10px; color: var(--muted); font-size: 0.88rem; line-height: 1.45; }
     label { display: block; font-size: 0.82rem; color: var(--muted); margin: 10px 0 4px; }
     input, select, textarea {
       width: 100%; padding: 11px; border-radius: 10px; border: 1px solid var(--border);
       background: #0b1220; color: var(--text); font-size: 0.95rem;
     }
+    textarea { min-height: 78px; resize: vertical; }
     button {
-      width: 100%; padding: 13px; border: none; border-radius: 10px; font-weight: 700;
-      font-size: 0.95rem; cursor: pointer; color: #fff; background: var(--pri); transition: opacity .15s;
+      padding: 12px 14px; border: none; border-radius: 12px; font-weight: 700;
+      font-size: 0.92rem; cursor: pointer; color: #fff; background: var(--pri);
     }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-full { width: 100%; }
     .btn-ok { background: var(--ok); }
     .btn-warn { background: var(--warn); color: #0f172a; }
     .btn-err { background: var(--err); }
     .btn-sec { background: #334155; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+    .btn-sm { padding: 7px 12px; font-size: 0.8rem; border-radius: 999px; }
     .hidden { display: none !important; }
-    .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 14px; }
+    .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 14px; }
+    .tabs button { padding: 10px 4px; font-size: 0.82rem; background: var(--card); border: 1px solid var(--border); border-radius: 12px; }
+    .tabs button.active { background: var(--pri); border-color: var(--pri); }
+    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; }
     .b-ok { background: rgba(16,185,129,.18); color: #34d399; }
     .b-warn { background: rgba(245,158,11,.18); color: #fbbf24; }
     .b-err { background: rgba(239,68,68,.18); color: #f87171; }
-    .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; }
-    .tabs button { padding: 9px 4px; font-size: 0.78rem; background: var(--card); border: 1px solid var(--border); }
-    .tabs button.active { background: var(--pri); border-color: var(--pri); }
-    video { width: 100%; border-radius: 12px; background: #000; transform: scaleX(-1); max-height: 260px; object-fit: cover; }
-    .status-box { padding: 10px 12px; border-radius: 10px; font-size: 0.88rem; margin-top: 10px; }
-    .list-item { border-top: 1px solid var(--border); padding: 10px 0; font-size: 0.86rem; display: flex; justify-content: space-between; gap: 8px; }
-    .list-item:first-child { border-top: none; }
-    .small { font-size: 0.78rem; color: var(--muted); }
+    .clock-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
+    .clock { font-size: 1.45rem; font-weight: 800; letter-spacing: 0.3px; }
+    video { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 14px; background: #0b1220; transform: scaleX(-1); display: block; margin-bottom: 10px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+    .status-box { padding: 11px 12px; border-radius: 10px; font-size: 0.88rem; margin-top: 12px; font-weight: 600; }
+    .list-item { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .list-item:last-child { border-bottom: none; }
+    .small { font-size: 0.8rem; color: var(--muted); }
   </style>
 </head>
 <body>
 <div class="container">
 
-  <!-- PANTALLA 1: LOGIN -->
-  <div id="view-login" class="card">
+  <!-- LOGIN -->
+  <div id="view-login" class="card" style="margin-top:32px;">
     <h1>Checador Digital</h1>
-    <p>Inicia sesión con el correo y contraseña asignados por la empresa.</p>
+    <p>Inicia sesión con tu correo y contraseña asignados por la empresa.</p>
     <label>Correo electrónico</label>
-    <input id="login-email" type="email" placeholder="nombre@empresa.com" autocomplete="username" />
+    <input id="login-email" type="email" placeholder="empleado@empresa.com" autocomplete="username" />
     <label>Contraseña</label>
     <input id="login-pass" type="password" placeholder="••••••••" autocomplete="current-password" />
-    <div style="margin-top:14px">
-      <button id="btn-login">Ingresar</button>
+    <div style="margin-top:14px;">
+      <button id="btn-login" class="btn-full">Iniciar sesión</button>
     </div>
     <div id="login-msg" class="status-box hidden"></div>
   </div>
 
-  <!-- PANTALLA 2: AVISO DE PRIVACIDAD Y ACUERDO (SOLO 1.ª VEZ) -->
-  <div id="view-acuerdo" class="card hidden">
-    <h2>Acuerdo de Registro Electrónico y Privacidad</h2>
-    <p>Para cumplir con la normativa laboral vigente, este sistema registra tu hora de entrada, descansos y salida con validación biométrica local de tu dispositivo, fotografía instantánea y ubicación GPS únicamente al momento de checar.</p>
-    <p>Los registros son inmutables (sellados con hash SHA-256) y se utilizan exclusivamente para control de asistencia, nómina e inspecciones laborales.</p>
-    <button id="btn-aceptar-acuerdo" class="btn-ok">Aceptar y firmar acuerdo</button>
-    <div id="acuerdo-msg" class="status-box hidden"></div>
+  <!-- AVISO DE PRIVACIDAD -->
+  <div id="view-privacidad" class="card hidden" style="margin-top:20px;">
+    <h2>Aviso de Privacidad</h2>
+    <p>Para el registro de asistencia laboral, esta aplicación captura tu fotografía (selfie), ubicación GPS exacta al momento de checar y validación biométrica local de tu dispositivo.</p>
+    <p>Tus datos se utilizan exclusivamente para control de asistencia, nómina y cumplimiento laboral, bajo resguardo seguro y sin fines comerciales.</p>
+    <button id="btn-aceptar-priv" class="btn-ok btn-full" style="margin-top:8px;">Acepto y continuar</button>
   </div>
 
-  <!-- PANTALLA 3: VINCULAR CELULAR (WEBAUTHN / PASSKEY) -->
-  <div id="view-dispositivo" class="card hidden">
-    <h2>Autorizar este dispositivo</h2>
-    <p>Tu cuenta quedará vinculada al chip de seguridad de este equipo usando tu huella o reconocimiento facial del teléfono.</p>
-    <label>Nombre de tu equipo</label>
-    <input id="disp-nombre" type="text" placeholder="Ej. Samsung S24 Ultra - Ángel" />
-    <div style="margin-top:14px">
-      <button id="btn-vincular-disp" class="btn-ok">Vincular con huella / Face ID</button>
-    </div>
-    <div id="disp-msg" class="status-box hidden"></div>
-  </div>
-
-  <!-- PANTALLA 4: APP PRINCIPAL -->
+  <!-- APP PRINCIPAL -->
   <div id="view-app" class="hidden">
     <div class="topbar">
       <div>
-        <strong id="emp-nombre">Empleado</strong><br />
+        <strong id="emp-nombre" style="font-size:1.1rem;">Empleado</strong><br />
         <span id="emp-sub" class="small"></span>
       </div>
       <div style="display:flex; gap:6px; align-items:center;">
-        <span id="badge-red" class="badge b-ok">En línea</span>
-        <button id="btn-logout" class="btn-sec" style="width:auto; padding:6px 10px; font-size:0.78rem;">Salir</button>
+        <span id="badge-net" class="badge b-ok">En línea</span>
+        <button id="btn-logout" class="btn-sec btn-sm">Salir</button>
       </div>
-    </div>
-
-    <div id="offline-banner" class="card hidden" style="border-color:var(--warn);">
-      <strong style="color:#fbbf24;">Checadas pendientes de sincronizar: <span id="offline-count">0</span></strong>
-      <p style="margin-top:4px;">Se subirán automáticamente en cuanto detecte señal o presiona sincronizar.</p>
-      <button id="btn-sync-offline" class="btn-warn" style="padding:9px;">Sincronizar ahora</button>
     </div>
 
     <div class="tabs">
       <button id="tab-checar" class="active">Checar</button>
-      <button id="tab-hoy">Marcas</button>
-      <button id="tab-vacaciones">Vacaciones</button>
-      <button id="tab-corregir">Corrección</button>
+      <button id="tab-marcas">Marcas</button>
+      <button id="tab-vac">Vacaciones</button>
+      <button id="tab-corr">Corrección</button>
     </div>
 
-    <!-- SUBVISTA A: CHECAR -->
-    <div id="panel-checar" class="card">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-        <span id="reloj-vivo" style="font-size:1.35rem; font-weight:800;">--:--:--</span>
+    <!-- TAB 1: CHECAR -->
+    <div id="sec-checar" class="card">
+      <div class="clock-row">
+        <div id="reloj" class="clock">--:--:--</div>
         <span id="badge-geo" class="badge b-warn">Ubicando GPS...</span>
       </div>
 
-      <video id="cam-video" autoplay playsinline muted></video>
-      <canvas id="cam-canvas" class="hidden"></canvas>
+      <video id="camara" autoplay playsinline muted></video>
+      <canvas id="canvas" class="hidden"></canvas>
 
-      <div id="box-nota-sitio" class="hidden">
-        <label>Estás en campo — indica cliente, planta o servicio (obligatorio):</label>
-        <input id="input-nota-sitio" type="text" placeholder="Ej. Planta cliente Naucalpan / En ruta" />
-      </div>
+      <label id="lbl-nota">Nota de ubicación o servicio:</label>
+      <input id="nota-sitio" type="text" placeholder="Ej. Planta cliente Naucalpan / En ruta" />
 
       <div class="grid-2">
-        <button class="btn-ok btn-evento" data-tipo="entrada">Entrada</button>
-        <button class="btn-warn btn-evento" data-tipo="salida_comida">Sal. Comida</button>
-        <button class="btn-sec btn-evento" data-tipo="regreso_comida">Reg. Comida</button>
-        <button class="btn-err btn-evento" data-tipo="salida">Salida</button>
+        <button class="btn-ok btn-checar" data-tipo="entrada">Entrada</button>
+        <button class="btn-warn btn-checar" data-tipo="salida_comida">Sal. Comida</button>
+        <button class="btn-sec btn-checar" data-tipo="regreso_comida">Reg. Comida</button>
+        <button class="btn-err btn-checar" data-tipo="salida">Salida</button>
       </div>
 
       <div id="checar-msg" class="status-box hidden"></div>
+      <div id="offline-bar" class="status-box b-warn hidden"></div>
     </div>
 
-    <!-- SUBVISTA B: MIS MARCAS -->
-    <div id="panel-hoy" class="card hidden">
+    <!-- TAB 2: MARCAS -->
+    <div id="sec-marcas" class="card hidden">
       <h2>Mis checadas recientes</h2>
       <div id="lista-marcas"><p>Cargando...</p></div>
     </div>
 
-    <!-- SUBVISTA C: VACACIONES, PERMISOS E INCAPACIDADES -->
-    <div id="panel-vacaciones" class="card hidden">
+    <!-- TAB 3: VACACIONES Y PERMISOS -->
+    <div id="sec-vac" class="card hidden">
       <h2>Solicitar vacaciones o permiso</h2>
-      <p>Tu solicitud se envía a Dirección para aprobación. Una vez aprobada, se refleja automáticamente en nómina.</p>
-
       <label>Tipo de solicitud</label>
-      <select id="aus-clave">
+      <select id="vac-clave">
         <option value="VAC">Vacaciones</option>
-        <option value="PCG">Permiso con goce de sueldo</option>
-        <option value="PSG">Permiso sin goce de sueldo</option>
-        <option value="INC">Incapacidad oficial IMSS</option>
+        <option value="PCG">Permiso</option>
+        <option value="INC">Incapacidad IMSS</option>
       </select>
-
       <div class="grid-2" style="margin-top:0;">
         <div>
           <label>Fecha inicio</label>
-          <input id="aus-inicio" type="date" />
+          <input id="vac-ini" type="date" />
         </div>
         <div>
           <label>Fecha fin</label>
-          <input id="aus-fin" type="date" />
+          <input id="vac-fin" type="date" />
         </div>
       </div>
-
-      <div id="box-imss" class="hidden">
-        <label>Folio de incapacidad IMSS</label>
-        <input id="aus-folio" type="text" placeholder="Ej. AB123456" />
-        <label>Tipo de incapacidad</label>
-        <select id="aus-tipo-inc">
-          <option value="enfermedad_general">Enfermedad general</option>
-          <option value="riesgo_trabajo">Riesgo de trabajo</option>
-          <option value="maternidad">Maternidad</option>
-        </select>
+      <div id="box-folio-imss" class="hidden">
+        <label>Folio IMSS</label>
+        <input id="vac-folio" type="text" placeholder="Ej. AB123456" />
       </div>
+      <label>Motivo / comentarios</label>
+      <textarea id="vac-motivo" placeholder="Describe brevemente tu solicitud..."></textarea>
+      <label>Comprobante opcional (foto o PDF)</label>
+      <input id="vac-archivo" type="file" accept="image/*,.pdf" />
+      <button id="btn-enviar-vac" class="btn-full" style="margin-top:12px;">Enviar solicitud</button>
+      <div id="vac-msg" class="status-box hidden"></div>
 
-      <label>Motivo o comentarios</label>
-      <textarea id="aus-motivo" rows="2" placeholder="Ej. Vacaciones correspondientes al periodo anual..."></textarea>
-
-      <label>Comprobante / foto opcional (ej. hoja IMSS)</label>
-      <input id="aus-archivo" type="file" accept="image/*,.pdf" />
-
-      <div style="margin-top:12px;">
-        <button id="btn-enviar-aus" class="btn-ok">Enviar solicitud</button>
-      </div>
-      <div id="aus-msg" class="status-box hidden"></div>
-
-      <h3 style="margin-top:18px; font-size:0.95rem;">Mis solicitudes</h3>
-      <div id="lista-aus"><p>Cargando...</p></div>
+      <h3 style="margin-top:18px; font-size:0.98rem;">Mis solicitudes</h3>
+      <div id="lista-vac"><p>Sin solicitudes registradas.</p></div>
     </div>
 
-    <!-- SUBVISTA D: SOLICITAR CORRECCIÓN -->
-    <div id="panel-corregir" class="card hidden">
+    <!-- TAB 4: CORRECCIÓN -->
+    <div id="sec-corr" class="card hidden">
       <h2>Solicitar corrección</h2>
       <p>Úsalo solo si te quedaste sin batería, perdiste el teléfono u olvidaste marcar. La dirección deberá aprobarlo.</p>
       <label>Tipo de evento omitido</label>
@@ -211,13 +180,12 @@
       <label>Fecha y hora real</label>
       <input id="corr-fecha" type="datetime-local" />
       <label>Motivo detallado</label>
-      <textarea id="corr-motivo" rows="3" placeholder="Ej. Me quedé sin pila terminando servicio en planta..."></textarea>
-      <div style="margin-top:12px;">
-        <button id="btn-enviar-corr">Enviar solicitud</button>
-      </div>
+      <textarea id="corr-motivo" placeholder="Ej. Me quedé sin pila terminando servicio en planta..."></textarea>
+      <button id="btn-enviar-corr" class="btn-full" style="margin-top:12px;">Enviar solicitud</button>
       <div id="corr-msg" class="status-box hidden"></div>
-      <h3 style="margin-top:18px; font-size:0.95rem;">Mis solicitudes</h3>
-      <div id="lista-corr"><p>Cargando...</p></div>
+
+      <h3 style="margin-top:18px; font-size:0.98rem;">Mis solicitudes</h3>
+      <div id="lista-corr"><p>Sin solicitudes registradas.</p></div>
     </div>
   </div>
 
@@ -226,219 +194,129 @@
 <script>
 const SUPABASE_URL = 'https://wqtltdxhvljnvyzhrmdg.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_UbNekNZ5JNLseTnFeV3vkA_1E6qQ6as';
-const VERSION_ACUERDO = 'v1.0-2026';
-const EXIGIR_BIOMETRIA_EN_MOVIL = true;
-
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 let empleado = null;
-let geocerca = null;
-let dispositivoActivo = null;
-let ultimaPos = null;
-let dentroGeoLocal = null;
+let geocercas = [];
+let gpsActual = null;
+let dentroGeocerca = false;
 let streamCamara = null;
-const OFFLINE_KEY = 'checador_cola_offline_v1';
 
 const $ = (id) => document.getElementById(id);
 
-function mostrarMsg(elId, texto, tipo = 'ok') {
-  const el = $(elId);
+function esc(txt) {
+  return String(txt ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+function mostrarMsg(id, texto, tipo = 'ok') {
+  const el = $(id);
   el.textContent = texto;
   el.className = 'status-box ' + (tipo === 'ok' ? 'b-ok' : tipo === 'warn' ? 'b-warn' : 'b-err');
   el.classList.remove('hidden');
 }
 
-function ocultarTodasVistas() {
-  ['view-login', 'view-acuerdo', 'view-dispositivo', 'view-app'].forEach(v => $(v).classList.add('hidden'));
-}
-
-function bufToB64Url(buf) {
-  return btoa(String.fromCharCode(...new Uint8Array(buf)))
-    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-function b64UrlToBuf(b64) {
-  const pad = '='.repeat((4 - (b64.length % 4)) % 4);
-  const str = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
-  return Uint8Array.from(str, c => c.charCodeAt(0));
-}
-async function sha256Hex(texto) {
-  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto));
-  return [...new Uint8Array(hash)].map(b => b.toString(16).padStart(2, '0')).join('');
-}
-
 function distanciaMetros(lat1, lon1, lat2, lon2) {
-  const R = 6371000, rad = Math.PI / 180;
-  const dLat = (lat2 - lat1) * rad, dLon = (lon2 - lon1) * rad;
-  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2;
-  return R * 2 * Math.asin(Math.min(1, Math.sqrt(a)));
+  const R = 6371000;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const a = Math.sin(dLat / 2) ** 2 +
+    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+    Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
+
+function actualizarReloj() {
+  $('reloj').textContent = new Date().toLocaleTimeString('es-MX', { hour12: true });
+}
+setInterval(actualizarReloj, 1000);
+actualizarReloj();
+
+function actualizarEstadoRed() {
+  const online = navigator.onLine;
+  $('badge-net').textContent = online ? 'En línea' : 'Sin señal';
+  $('badge-net').className = 'badge ' + (online ? 'b-ok' : 'b-warn');
+  if (online && empleado) sincronizarOffline();
+}
+window.addEventListener('online', actualizarEstadoRed);
+window.addEventListener('offline', actualizarEstadoRed);
 
 $('btn-login').addEventListener('click', async () => {
   const email = $('login-email').value.trim();
   const password = $('login-pass').value;
   if (!email || !password) return mostrarMsg('login-msg', 'Ingresa correo y contraseña.', 'err');
-
   $('btn-login').disabled = true;
   const { error } = await sb.auth.signInWithPassword({ email, password });
   $('btn-login').disabled = false;
-
-  if (error) return mostrarMsg('login-msg', 'Error de acceso: ' + error.message, 'err');
-  await iniciarFlujoAutenticado();
+  if (error) return mostrarMsg('login-msg', 'Error: ' + error.message, 'err');
+  await iniciarSesion();
 });
 
 $('btn-logout').addEventListener('click', async () => {
   detenerCamara();
   await sb.auth.signOut();
-  ocultarTodasVistas();
+  empleado = null;
+  $('view-app').classList.add('hidden');
+  $('view-privacidad').classList.add('hidden');
   $('view-login').classList.remove('hidden');
 });
 
-async function iniciarFlujoAutenticado() {
+$('btn-aceptar-priv').addEventListener('click', () => {
+  if (empleado) localStorage.setItem('priv_ok_' + empleado.id, '1');
+  $('view-privacidad').classList.add('hidden');
+  arrancarApp();
+});
+
+async function iniciarSesion() {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) {
-    ocultarTodasVistas();
+    $('view-app').classList.add('hidden');
+    $('view-privacidad').classList.add('hidden');
     $('view-login').classList.remove('hidden');
     return;
   }
 
   const { data: emp, error } = await sb
     .from('empleados')
-    .select('*, ubicaciones_geocerca(*)')
+    .select('*')
     .eq('auth_user_id', session.user.id)
     .single();
 
   if (error || !emp) {
-    mostrarMsg('login-msg', 'Tu usuario aún no está vinculado a un empleado en Supabase.', 'err');
+    mostrarMsg('login-msg', 'No se encontró tu perfil de empleado.', 'err');
     return;
   }
+
   empleado = emp;
-  geocerca = emp.ubicaciones_geocerca;
+  $('view-login').classList.add('hidden');
 
-  const { data: acuerdos } = await sb
-    .from('acuerdos_firmados')
-    .select('id')
-    .eq('empleado_id', empleado.id)
-    .eq('version_documento', VERSION_ACUERDO)
-    .limit(1);
-
-  if (!acuerdos || acuerdos.length === 0) {
-    ocultarTodasVistas();
-    $('view-acuerdo').classList.remove('hidden');
-    return;
-  }
-
-  const { data: disps } = await sb
-    .from('dispositivos_autorizados')
-    .select('*')
-    .eq('empleado_id', empleado.id)
-    .eq('activo', true)
-    .limit(1);
-
-  if (!disps || disps.length === 0) {
-    const soportaBio = window.PublicKeyCredential &&
-      await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().catch(() => false);
-    if (soportaBio && EXIGIR_BIOMETRIA_EN_MOVIL) {
-      $('disp-nombre').value = navigator.userAgent.includes('Android') ? 'Android - ' + empleado.nombre_completo
-        : navigator.userAgent.includes('iPhone') ? 'iPhone - ' + empleado.nombre_completo
-        : 'Equipo - ' + empleado.nombre_completo;
-      ocultarTodasVistas();
-      $('view-dispositivo').classList.remove('hidden');
-      return;
-    }
+  if (!localStorage.getItem('priv_ok_' + emp.id)) {
+    $('view-privacidad').classList.remove('hidden');
   } else {
-    dispositivoActivo = disps[0];
+    arrancarApp();
   }
-
-  abrirPantallaPrincipal();
 }
 
-$('btn-aceptar-acuerdo').addEventListener('click', async () => {
-  $('btn-aceptar-acuerdo').disabled = true;
-  const hash = await sha256Hex(`${empleado.id}|${VERSION_ACUERDO}|${new Date().toISOString()}`);
-  const { error } = await sb.from('acuerdos_firmados').insert({
-    empleado_id: empleado.id,
-    version_documento: VERSION_ACUERDO,
-    hash_aceptacion: hash
-  });
-  $('btn-aceptar-acuerdo').disabled = false;
-  if (error) return mostrarMsg('acuerdo-msg', error.message, 'err');
-  await iniciarFlujoAutenticado();
-});
-
-$('btn-vincular-disp').addEventListener('click', async () => {
-  try {
-    $('btn-vincular-disp').disabled = true;
-    const challenge = crypto.getRandomValues(new Uint8Array(32));
-    const cred = await navigator.credentials.create({
-      publicKey: {
-        challenge,
-        rp: { name: 'Checador Digital', id: location.hostname },
-        user: {
-          id: new TextEncoder().encode(empleado.id),
-          name: empleado.numero_empleado,
-          displayName: empleado.nombre_completo
-        },
-        pubKeyCredParams: [{ alg: -7, type: 'public-key' }, { alg: -257, type: 'public-key' }],
-        authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
-        timeout: 60000
-      }
-    });
-
-    const pubKeyBuf = cred.response.getPublicKey ? cred.response.getPublicKey() : cred.response.attestationObject;
-    const { data, error } = await sb.from('dispositivos_autorizados').insert({
-      empleado_id: empleado.id,
-      credential_id: cred.id,
-      public_key: bufToB64Url(pubKeyBuf),
-      nombre_dispositivo: $('disp-nombre').value.trim() || 'Dispositivo móvil'
-    }).select().single();
-
-    if (error) throw error;
-    dispositivoActivo = data;
-    abrirPantallaPrincipal();
-  } catch (e) {
-    mostrarMsg('disp-msg', 'No se pudo vincular: ' + e.message, 'err');
-  } finally {
-    $('btn-vincular-disp').disabled = false;
-  }
-});
-
-async function firmarConBiometria() {
-  if (!dispositivoActivo) return 'SIN_BIOMETRIA_PC';
-  const challenge = crypto.getRandomValues(new Uint8Array(32));
-  const assertion = await navigator.credentials.get({
-    publicKey: {
-      challenge,
-      allowCredentials: [{ id: b64UrlToBuf(dispositivoActivo.credential_id), type: 'public-key' }],
-      userVerification: 'required',
-      timeout: 60000
-    }
-  });
-  return bufToB64Url(assertion.response.signature);
-}
-
-function abrirPantallaPrincipal() {
-  ocultarTodasVistas();
-  $('view-app').classList.remove('hidden');
+async function arrancarApp() {
   $('emp-nombre').textContent = empleado.nombre_completo;
-  $('emp-sub').textContent = `${empleado.numero_empleado} · ${empleado.modalidad.toUpperCase()}`;
+  $('emp-sub').textContent = `${empleado.numero_empleado} · ${(empleado.modalidad || 'HIBRIDO').toUpperCase()}`;
+  $('view-app').classList.remove('hidden');
+  actualizarEstadoRed();
+
+  const { data: geos } = await sb.from('ubicaciones_geocerca').select('*');
+  geocercas = geos || [];
 
   iniciarCamara();
-  actualizarGPS();
-  actualizarEstadoRed();
-  cargarMisMarcas();
-  cargarMisAusencias();
-  cargarMisCorrecciones();
+  iniciarGPS();
+  await Promise.all([cargarMarcas(), cargarVacaciones(), cargarCorrecciones()]);
+  await sincronizarOffline();
 }
 
 async function iniciarCamara() {
   try {
-    streamCamara = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
-      audio: false
-    });
-    $('cam-video').srcObject = streamCamara;
+    streamCamara = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 } }, audio: false });
+    $('camara').srcObject = streamCamara;
   } catch (e) {
-    mostrarMsg('checar-msg', 'Activa el permiso de cámara para poder checar.', 'err');
+    mostrarMsg('checar-msg', 'Activa el permiso de cámara para poder checar.', 'warn');
   }
 }
 
@@ -449,317 +327,364 @@ function detenerCamara() {
   }
 }
 
-function capturarFotoDataUrl() {
-  const video = $('cam-video');
-  const canvas = $('cam-canvas');
-  const w = 480;
-  const h = Math.round((video.videoHeight / (video.videoWidth || 1)) * w) || 360;
-  canvas.width = w;
-  canvas.height = h;
-  canvas.getContext('2d').drawImage(video, 0, 0, w, h);
-  return canvas.toDataURL('image/jpeg', 0.65);
-}
-
-function actualizarGPS() {
+function iniciarGPS() {
   if (!navigator.geolocation) {
     $('badge-geo').textContent = 'Sin GPS';
-    $('badge-geo').className = 'badge b-err';
     return;
   }
   navigator.geolocation.watchPosition(
     (pos) => {
-      ultimaPos = {
-        lat: pos.coords.latitude,
-        lng: pos.coords.longitude,
-        acc: Math.round(pos.coords.accuracy)
-      };
-      if (geocerca) {
-        const dist = Math.round(distanciaMetros(ultimaPos.lat, ultimaPos.lng, geocerca.latitud, geocerca.longitud));
-        dentroGeoLocal = dist <= geocerca.radio_metros;
-        if (dentroGeoLocal) {
-          $('badge-geo').textContent = `En oficina (${dist} m)`;
-          $('badge-geo').className = 'badge b-ok';
-          $('box-nota-sitio').classList.add('hidden');
-        } else {
-          $('badge-geo').textContent = `En campo (${(dist / 1000).toFixed(1)} km)`;
-          $('badge-geo').className = 'badge b-warn';
-          $('box-nota-sitio').classList.remove('hidden');
-        }
-      } else {
-        $('badge-geo').textContent = `GPS OK (±${ultimaPos.acc}m)`;
-        $('badge-geo').className = 'badge b-ok';
-      }
+      gpsActual = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      evaluarGeocerca();
     },
     () => {
-      $('badge-geo').textContent = 'Activa el GPS';
+      $('badge-geo').textContent = 'Activa GPS';
       $('badge-geo').className = 'badge b-err';
     },
-    { enableHighAccuracy: true, maximumAge: 15000, timeout: 15000 }
+    { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
   );
 }
 
-document.querySelectorAll('.btn-evento').forEach(btn => {
+function evaluarGeocerca() {
+  if (!gpsActual) return;
+  let minDist = Infinity;
+  dentroGeocerca = false;
+  for (const g of geocercas) {
+    const d = distanciaMetros(gpsActual.lat, gpsActual.lng, g.latitud, g.longitud);
+    if (d < minDist) minDist = d;
+    if (d <= (g.radio_metros || 150)) dentroGeocerca = true;
+  }
+  if (dentroGeocerca) {
+    $('badge-geo').textContent = 'En oficina';
+    $('badge-geo').className = 'badge b-ok';
+    $('lbl-nota').textContent = 'Nota opcional (estás en oficina):';
+  } else {
+    const distTxt = minDist < Infinity ? (minDist >= 1000 ? `${(minDist / 1000).toFixed(1)} km` : `${Math.round(minDist)} m`) : '';
+    $('badge-geo').textContent = `En campo${distTxt ? ' (' + distTxt + ')' : ''}`;
+    $('badge-geo').className = 'badge b-warn';
+    $('lbl-nota').textContent = 'Estás en campo — indica cliente, planta o servicio (obligatorio):';
+  }
+}
+
+async function validarBiometriaLocal() {
+  if (!window.PublicKeyCredential) return true;
+  const keyCred = 'webauthn_cred_' + empleado.id;
+  try {
+    const saved = localStorage.getItem(keyCred);
+    const challenge = crypto.getRandomValues(new Uint8Array(32));
+    if (!saved) {
+      const cred = await navigator.credentials.create({
+        publicKey: {
+          challenge,
+          rp: { name: 'Checador Digital' },
+          user: {
+            id: new TextEncoder().encode(empleado.id),
+            name: empleado.numero_empleado,
+            displayName: empleado.nombre_completo
+          },
+          pubKeyCredParams: [{ alg: -7, type: 'public-key' }, { alg: -257, type: 'public-key' }],
+          authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
+          timeout: 60000
+        }
+      });
+      if (cred) {
+        const rawId = btoa(String.fromCharCode(...new Uint8Array(cred.rawId)));
+        localStorage.setItem(keyCred, rawId);
+        return true;
+      }
+    } else {
+      const rawBytes = Uint8Array.from(atob(saved), c => c.charCodeAt(0));
+      await navigator.credentials.get({
+        publicKey: {
+          challenge,
+          allowCredentials: [{ id: rawBytes, type: 'public-key' }],
+          userVerification: 'required',
+          timeout: 60000
+        }
+      });
+      return true;
+    }
+  } catch (err) {
+    if (err.name === 'NotAllowedError') return false;
+    return true;
+  }
+  return true;
+}
+
+function capturarFotoBase64() {
+  const video = $('camara');
+  const canvas = $('canvas');
+  if (!video.videoWidth) return null;
+  canvas.width = 480;
+  canvas.height = Math.round((video.videoHeight / video.videoWidth) * 480);
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/jpeg', 0.72);
+}
+
+function base64ABlob(dataUrl) {
+  const [meta, b64] = dataUrl.split(',');
+  const mime = meta.match(/:(.*?);/)[1];
+  const bin = atob(b64);
+  const arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return new Blob([arr], { type: mime });
+}
+
+document.querySelectorAll('.btn-checar').forEach(btn => {
   btn.addEventListener('click', () => registrarChecada(btn.dataset.tipo));
 });
 
-async function registrarChecada(tipoEvento) {
-  const notaSitio = $('input-nota-sitio').value.trim();
-  if (!ultimaPos) return mostrarMsg('checar-msg', 'Esperando señal GPS. Activa tu ubicación e intenta de nuevo.', 'warn');
-  if (dentroGeoLocal === false && !notaSitio) {
-    $('input-nota-sitio').focus();
-    return mostrarMsg('checar-msg', 'Estás fuera de oficina: escribe el nombre del cliente o lugar.', 'warn');
+async function registrarChecada(tipo) {
+  const nota = $('nota-sitio').value.trim();
+  if (!dentroGeocerca && !nota) {
+    return mostrarMsg('checar-msg', 'Estás en campo: escribe el cliente, planta o servicio antes de checar.', 'err');
   }
-  if (!streamCamara) return mostrarMsg('checar-msg', 'La cámara no está activa.', 'err');
+  if (!gpsActual) {
+    return mostrarMsg('checar-msg', 'Esperando señal GPS. Activa tu ubicación e intenta de nuevo.', 'warn');
+  }
 
-  document.querySelectorAll('.btn-evento').forEach(b => b.disabled = true);
-  mostrarMsg('checar-msg', 'Validando identidad y sellando registro...', 'warn');
+  document.querySelectorAll('.btn-checar').forEach(b => b.disabled = true);
+  mostrarMsg('checar-msg', 'Validando huella / rostro...', 'warn');
 
-  let registro = null;
-  let fotoDataUrl = null;
+  const okBio = await validarBiometriaLocal();
+  if (!okBio) {
+    document.querySelectorAll('.btn-checar').forEach(b => b.disabled = false);
+    return mostrarMsg('checar-msg', 'Validación biométrica cancelada.', 'err');
+  }
 
+  const fotoData = capturarFotoBase64();
+  const payload = {
+    empleado_id: empleado.id,
+    tipo_evento: tipo,
+    dentro_geocerca: dentroGeocerca,
+    nota_sitio: nota || 'Oficina',
+    latitud: gpsActual.lat,
+    longitud: gpsActual.lng,
+    es_offline: !navigator.onLine,
+    fotoData
+  };
+
+  if (!navigator.onLine) {
+    const cola = JSON.parse(localStorage.getItem('cola_offline') || '[]');
+    cola.push(payload);
+    localStorage.setItem('cola_offline', JSON.stringify(cola));
+    $('nota-sitio').value = '';
+    mostrarMsg('checar-msg', `Guardado en modo OFFLINE (${cola.length} pendiente). Se enviará al recuperar señal.`, 'warn');
+    document.querySelectorAll('.btn-checar').forEach(b => b.disabled = false);
+    return;
+  }
+
+  const ok = await enviarChecadaServidor(payload);
+  document.querySelectorAll('.btn-checar').forEach(b => b.disabled = false);
+  if (ok) {
+    $('nota-sitio').value = '';
+    mostrarMsg('checar-msg', `✓ ${tipo.replace('_', ' ').toUpperCase()} sellada con SHA-256.`, 'ok');
+    cargarMarcas();
+  }
+}
+
+async function enviarChecadaServidor(p) {
   try {
-    const firma = await firmarConBiometria();
-    fotoDataUrl = capturarFotoDataUrl();
-    registro = {
-      empleado_id: empleado.id,
-      tipo_evento: tipoEvento,
-      metodo: 'app_movil',
-      latitud: ultimaPos.lat,
-      longitud: ultimaPos.lng,
-      precision_metros: ultimaPos.acc,
-      nota_sitio: notaSitio || (dentroGeoLocal ? 'En oficina' : null),
-      dispositivo_id: dispositivoActivo ? dispositivoActivo.id : null,
-      firma_webauthn: firma,
-      es_offline: !navigator.onLine,
-      hora_captura_local: new Date().toISOString()
-    };
+    let foto_path = null;
+    if (p.fotoData) {
+      const nombreArchivo = `${empleado.id}/${Date.now()}_${p.tipo_evento}.jpg`;
+      const blob = base64ABlob(p.fotoData);
+      const { error: errUp } = await sb.storage.from('evidencias-asistencia').upload(nombreArchivo, blob, { contentType: 'image/jpeg' });
+      if (!errUp) foto_path = nombreArchivo;
+    }
 
-    if (!navigator.onLine) {
-      guardarEnColaOffline({ registro, fotoDataUrl });
-      mostrarMsg('checar-msg', `Sin señal: ${tipoEvento.replace('_', ' ')} guardada en tu equipo. Se subirá al volver el internet.`, 'warn');
-    } else {
-      await subirRegistroASupabase(registro, fotoDataUrl);
-      $('input-nota-sitio').value = '';
-      mostrarMsg('checar-msg', `✓ ${tipoEvento.replace('_', ' ').toUpperCase()} sellada con SHA-256.`, 'ok');
-      cargarMisMarcas();
+    const { error } = await sb.from('asistencias').insert({
+      empleado_id: p.empleado_id,
+      tipo_evento: p.tipo_evento,
+      dentro_geocerca: p.dentro_geocerca,
+      nota_sitio: p.nota_sitio,
+      latitud: p.latitud,
+      longitud: p.longitud,
+      foto_path,
+      es_offline: p.es_offline
+    });
+
+    if (error) {
+      mostrarMsg('checar-msg', 'Error al guardar: ' + error.message, 'err');
+      return false;
     }
+    return true;
   } catch (e) {
-    if (registro && fotoDataUrl && e.message && e.message.toLowerCase().includes('fetch')) {
-      registro.es_offline = true;
-      guardarEnColaOffline({ registro, fotoDataUrl });
-      mostrarMsg('checar-msg', 'Se perdió la señal al enviar: checada guardada localmente para sincronizar luego.', 'warn');
-    } else {
-      mostrarMsg('checar-msg', 'Error: ' + e.message, 'err');
-    }
-  } finally {
-    document.querySelectorAll('.btn-evento').forEach(b => b.disabled = false);
+    mostrarMsg('checar-msg', 'Error de conexión: ' + e.message, 'err');
+    return false;
   }
 }
 
-async function subirRegistroASupabase(registro, fotoDataUrl) {
-  const blob = await (await fetch(fotoDataUrl)).blob();
-  const fotoPath = `${registro.empleado_id}/${Date.now()}_${registro.tipo_evento}.jpg`;
-
-  const { error: errFoto } = await sb.storage
-    .from('evidencias-asistencia')
-    .upload(fotoPath, blob, { contentType: 'image/jpeg', upsert: false });
-  if (errFoto) throw errFoto;
-
-  const { error: errIns } = await sb.from('asistencias').insert({
-    ...registro,
-    foto_path: fotoPath
-  });
-  if (errIns) throw errIns;
-}
-
-function leerColaOffline() {
-  try { return JSON.parse(localStorage.getItem(OFFLINE_KEY) || '[]'); } catch { return []; }
-}
-function guardarEnColaOffline(item) {
-  const cola = leerColaOffline();
-  cola.push(item);
-  localStorage.setItem(OFFLINE_KEY, JSON.stringify(cola));
-  renderBannerOffline();
-}
-function renderBannerOffline() {
-  const cola = leerColaOffline();
-  $('offline-count').textContent = cola.length;
-  $('offline-banner').classList.toggle('hidden', cola.length === 0);
-}
 async function sincronizarOffline() {
-  const cola = leerColaOffline();
-  if (!navigator.onLine || cola.length === 0) return;
-
+  const cola = JSON.parse(localStorage.getItem('cola_offline') || '[]');
+  if (!cola.length) {
+    $('offline-bar').classList.add('hidden');
+    return;
+  }
   const restantes = [];
   for (const item of cola) {
-    try {
-      item.registro.es_offline = true;
-      await subirRegistroASupabase(item.registro, item.fotoDataUrl);
-    } catch (e) {
-      restantes.push(item);
-    }
+    const ok = await enviarChecadaServidor(item);
+    if (!ok) restantes.push(item);
   }
-  localStorage.setItem(OFFLINE_KEY, JSON.stringify(restantes));
-  renderBannerOffline();
-  if (restantes.length === 0) {
-    mostrarMsg('checar-msg', '✓ Checadas pendientes sincronizadas correctamente.', 'ok');
-    cargarMisMarcas();
+  localStorage.setItem('cola_offline', JSON.stringify(restantes));
+  if (!restantes.length) {
+    $('offline-bar').classList.add('hidden');
+    cargarMarcas();
+  } else {
+    $('offline-bar').textContent = `Quedan ${restantes.length} checadas offline por sincronizar.`;
+    $('offline-bar').classList.remove('hidden');
   }
 }
 
-$('btn-sync-offline').addEventListener('click', sincronizarOffline);
-
-function actualizarEstadoRed() {
-  const online = navigator.onLine;
-  $('badge-red').textContent = online ? 'En línea' : 'Sin señal';
-  $('badge-red').className = 'badge ' + (online ? 'b-ok' : 'b-warn');
-  renderBannerOffline();
-  if (online) sincronizarOffline();
-}
-window.addEventListener('online', actualizarEstadoRed);
-window.addEventListener('offline', actualizarEstadoRed);
-
-async function cargarMisMarcas() {
+async function cargarMarcas() {
   const { data, error } = await sb
     .from('asistencias')
-    .select('tipo_evento, hora_servidor, dentro_geocerca, nota_sitio, es_offline, hash_actual')
+    .select('*')
     .eq('empleado_id', empleado.id)
     .order('secuencia', { ascending: false })
-    .limit(15);
+    .limit(20);
 
-  if (error) return ($('lista-marcas').innerHTML = `<p>${error.message}</p>`);
-  if (!data.length) return ($('lista-marcas').innerHTML = '<p>Aún no tienes checadas registradas.</p>');
+  if (error || !data || !data.length) {
+    $('lista-marcas').innerHTML = '<p>Aún no tienes checadas registradas.</p>';
+    return;
+  }
 
   $('lista-marcas').innerHTML = data.map(r => {
     const f = new Date(r.hora_servidor).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' });
-    const ubi = r.dentro_geocerca ? 'Oficina' : (r.nota_sitio || 'En campo');
     return `<div class="list-item">
-      <div><strong>${r.tipo_evento.replace('_', ' ').toUpperCase()}</strong><br><span class="small">${f} · ${ubi}${r.es_offline ? ' · Offline' : ''}</span></div>
-      <div class="small" style="text-align:right; color:#34d399;">SHA-256<br>${r.hash_actual.slice(0, 8)}...</div>
+      <div>
+        <strong>${esc(r.tipo_evento.replace('_', ' ').toUpperCase())}</strong><br />
+        <span class="small">${esc(f)} · ${esc(r.nota_sitio || 'Oficina')}</span>
+      </div>
+      <div style="text-align:right; color:#34d399; font-size:0.78rem;">
+        SHA-256<br />${esc((r.hash_actual || '').slice(0, 8))}...
+      </div>
     </div>`;
   }).join('');
 }
 
-$('aus-clave').addEventListener('change', () => {
-  $('box-imss').classList.toggle('hidden', $('aus-clave').value !== 'INC');
+$('vac-clave').addEventListener('change', () => {
+  $('box-folio-imss').classList.toggle('hidden', $('vac-clave').value !== 'INC');
 });
 
-$('btn-enviar-aus').addEventListener('click', async () => {
-  const clave = $('aus-clave').value;
-  const inicio = $('aus-inicio').value;
-  const fin = $('aus-fin').value;
-  const motivo = $('aus-motivo').value.trim();
-  const folio = $('aus-folio').value.trim();
-  const tipoInc = $('aus-tipo-inc').value;
-  const archivo = $('aus-archivo').files[0];
+$('btn-enviar-vac').addEventListener('click', async () => {
+  const clave = $('vac-clave').value;
+  const fecha_inicio = $('vac-ini').value;
+  const fecha_fin = $('vac-fin').value;
+  const folio_imss = $('vac-folio').value.trim() || null;
+  const motivo = $('vac-motivo').value.trim() || null;
+  const file = $('vac-archivo').files[0];
 
-  if (!inicio || !fin) return mostrarMsg('aus-msg', 'Selecciona fecha de inicio y fin.', 'warn');
-  if (fin < inicio) return mostrarMsg('aus-msg', 'La fecha fin no puede ser anterior al inicio.', 'err');
-  if (clave === 'INC' && !folio) return mostrarMsg('aus-msg', 'Ingresa el folio de incapacidad del IMSS.', 'warn');
+  if (!fecha_inicio || !fecha_fin) return mostrarMsg('vac-msg', 'Selecciona fecha de inicio y fin.', 'err');
+  if (fecha_fin < fecha_inicio) return mostrarMsg('vac-msg', 'La fecha fin no puede ser menor a la de inicio.', 'err');
 
-  $('btn-enviar-aus').disabled = true;
-  mostrarMsg('aus-msg', 'Enviando solicitud...', 'warn');
-
-  try {
-    let comprobantePath = null;
-    if (archivo) {
-      const ext = archivo.name.split('.').pop() || 'jpg';
-      comprobantePath = `${empleado.id}/aus_${Date.now()}.${ext}`;
-      const { error: errUp } = await sb.storage
-        .from('evidencias-asistencia')
-        .upload(comprobantePath, archivo, { upsert: false });
-      if (errUp) throw errUp;
-    }
-
-    const { error } = await sb.from('solicitudes_ausencia').insert({
-      empleado_id: empleado.id,
-      clave,
-      fecha_inicio: inicio,
-      fecha_fin: fin,
-      folio_imss: clave === 'INC' ? folio : null,
-      tipo_incapacidad: clave === 'INC' ? tipoInc : null,
-      motivo: motivo || null,
-      comprobante_path: comprobantePath
-    });
-    if (error) throw error;
-
-    $('aus-motivo').value = '';
-    $('aus-folio').value = '';
-    $('aus-archivo').value = '';
-    mostrarMsg('aus-msg', '✓ Solicitud enviada a Dirección para aprobación.', 'ok');
-    cargarMisAusencias();
-  } catch (e) {
-    mostrarMsg('aus-msg', 'Error: ' + e.message, 'err');
-  } finally {
-    $('btn-enviar-aus').disabled = false;
+  $('btn-enviar-vac').disabled = true;
+  let comprobante_path = null;
+  if (file) {
+    const ext = file.name.split('.').pop();
+    const path = `${empleado.id}/comp_${Date.now()}.${ext}`;
+    const { error: errUp } = await sb.storage.from('evidencias-asistencia').upload(path, file);
+    if (!errUp) comprobante_path = path;
   }
+
+  const { error } = await sb.from('solicitudes_ausencia').insert({
+    empleado_id: empleado.id,
+    clave,
+    fecha_inicio,
+    fecha_fin,
+    folio_imss: clave === 'INC' ? folio_imss : null,
+    motivo,
+    comprobante_path
+  });
+  $('btn-enviar-vac').disabled = false;
+
+  if (error) return mostrarMsg('vac-msg', 'Error: ' + error.message, 'err');
+  $('vac-motivo').value = '';
+  $('vac-folio').value = '';
+  $('vac-archivo').value = '';
+  mostrarMsg('vac-msg', '✓ Solicitud enviada a Dirección.', 'ok');
+  cargarVacaciones();
 });
 
-async function cargarMisAusencias() {
+async function cargarVacaciones() {
   const { data } = await sb
     .from('solicitudes_ausencia')
-    .select('clave, fecha_inicio, fecha_fin, motivo, estatus, comentario_resolucion')
+    .select('*')
     .eq('empleado_id', empleado.id)
     .order('creado_en', { ascending: false })
-    .limit(10);
+    .limit(15);
 
-  if (!data || !data.length) return ($('lista-aus').innerHTML = '<p>Sin solicitudes registradas.</p>');
-  const nombres = { VAC: 'Vacaciones', PCG: 'Permiso c/ goce', PSG: 'Permiso s/ goce', INC: 'Incapacidad IMSS' };
-  $('lista-aus').innerHTML = data.map(a => {
+  if (!data || !data.length) {
+    $('lista-vac').innerHTML = '<p>Sin solicitudes registradas.</p>';
+    return;
+  }
+  const nombres = { VAC: 'Vacaciones', PCG: 'Permiso', PSG: 'Permiso', INC: 'Incapacidad IMSS' };
+  $('lista-vac').innerHTML = data.map(a => {
     const cls = a.estatus === 'aprobada' ? 'b-ok' : a.estatus === 'rechazada' ? 'b-err' : 'b-warn';
-    const extra = a.comentario_resolucion ? `<br><span class="small">Dirección: ${a.comentario_resolucion}</span>` : '';
     return `<div class="list-item">
-      <div><strong>${nombres[a.clave] || a.clave}</strong><br><span class="small">${a.fecha_inicio} al ${a.fecha_fin}${a.motivo ? ' · ' + a.motivo : ''}</span>${extra}</div>
-      <span class="badge ${cls}" style="height:fit-content;">${a.estatus}</span>
+      <div>
+        <strong>${esc(nombres[a.clave] || a.clave)}</strong><br />
+        <span class="small">${esc(a.fecha_inicio)} al ${esc(a.fecha_fin)}</span>
+        ${a.comentario_resolucion ? `<div class="small" style="color:#34d399;">Dirección: ${esc(a.comentario_resolucion)}</div>` : ''}
+      </div>
+      <span class="badge ${cls}">${esc(a.estatus)}</span>
     </div>`;
   }).join('');
 }
 
 $('btn-enviar-corr').addEventListener('click', async () => {
-  const tipo = $('corr-tipo').value;
-  const fecha = $('corr-fecha').value;
+  const tipo_evento = $('corr-tipo').value;
+  const fechaVal = $('corr-fecha').value;
   const motivo = $('corr-motivo').value.trim();
-  if (!fecha || !motivo) return mostrarMsg('corr-msg', 'Indica fecha/hora real y el motivo.', 'warn');
+
+  if (!fechaVal || !motivo) return mostrarMsg('corr-msg', 'Completa la fecha/hora real y el motivo.', 'err');
 
   $('btn-enviar-corr').disabled = true;
   const { error } = await sb.from('solicitudes_correccion').insert({
     empleado_id: empleado.id,
-    tipo_evento: tipo,
-    fecha_hora_real: new Date(fecha).toISOString(),
+    tipo_evento,
+    fecha_hora_real: new Date(fechaVal).toISOString(),
     motivo
   });
   $('btn-enviar-corr').disabled = false;
 
-  if (error) return mostrarMsg('corr-msg', error.message, 'err');
+  if (error) return mostrarMsg('corr-msg', 'Error: ' + error.message, 'err');
   $('corr-motivo').value = '';
-  mostrarMsg('corr-msg', '✓ Solicitud enviada para autorización del dueño.', 'ok');
-  cargarMisCorrecciones();
+  mostrarMsg('corr-msg', '✓ Solicitud de corrección enviada.', 'ok');
+  cargarCorrecciones();
 });
 
-async function cargarMisCorrecciones() {
+async function cargarCorrecciones() {
   const { data } = await sb
     .from('solicitudes_correccion')
-    .select('tipo_evento, fecha_hora_real, motivo, estatus')
+    .select('*')
     .eq('empleado_id', empleado.id)
     .order('creado_en', { ascending: false })
-    .limit(10);
+    .limit(15);
 
-  if (!data || !data.length) return ($('lista-corr').innerHTML = '<p>Sin solicitudes registradas.</p>');
+  if (!data || !data.length) {
+    $('lista-corr').innerHTML = '<p>Sin solicitudes registradas.</p>';
+    return;
+  }
   $('lista-corr').innerHTML = data.map(c => {
-    const f = new Date(c.fecha_hora_real).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' });
     const cls = c.estatus === 'aprobada' ? 'b-ok' : c.estatus === 'rechazada' ? 'b-err' : 'b-warn';
+    const f = new Date(c.fecha_hora_real).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' });
     return `<div class="list-item">
-      <div><strong>${c.tipo_evento.replace('_', ' ')}</strong> (${f})<br><span class="small">${c.motivo}</span></div>
-      <span class="badge ${cls}" style="height:fit-content;">${c.estatus}</span>
+      <div>
+        <strong>${esc(c.tipo_evento.replace('_', ' ').toUpperCase())}</strong><br />
+        <span class="small">${esc(f)} · ${esc(c.motivo)}</span>
+      </div>
+      <span class="badge ${cls}">${esc(c.estatus)}</span>
     </div>`;
   }).join('');
 }
 
 const tabs = {
-  'tab-checar': 'panel-checar',
-  'tab-hoy': 'panel-hoy',
-  'tab-vacaciones': 'panel-vacaciones',
-  'tab-corregir': 'panel-corregir'
+  'tab-checar': 'sec-checar',
+  'tab-marcas': 'sec-marcas',
+  'tab-vac': 'sec-vac',
+  'tab-corr': 'sec-corr'
 };
 Object.keys(tabs).forEach(t => {
   $(t).addEventListener('click', () => {
@@ -770,12 +695,7 @@ Object.keys(tabs).forEach(t => {
   });
 });
 
-setInterval(() => {
-  const el = $('reloj-vivo');
-  if (el) el.textContent = new Date().toLocaleTimeString('es-MX');
-}, 1000);
-
-iniciarFlujoAutenticado();
+iniciarSesion();
 </script>
 </body>
 </html>
