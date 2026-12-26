@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+ <!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
@@ -45,7 +45,10 @@
     .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 14px; }
     .tabs button { padding: 10px 6px; font-size: 0.8rem; background: var(--card); border: 1px solid var(--border); }
     .tabs button.active { background: var(--pri); border-color: var(--pri); }
-    .filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; align-items: end; margin-bottom: 12px; }
+    .quick-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+    .chip { background: #0b1220; border: 1px solid var(--border); color: var(--muted); padding: 6px 10px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; }
+    .chip.active { background: var(--pri); border-color: var(--pri); color: #fff; }
+    .filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; align-items: end; margin-bottom: 12px; }
     .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; }
     .b-ok { background: rgba(16,185,129,.18); color: #34d399; }
     .b-warn { background: rgba(245,158,11,.18); color: #fbbf24; }
@@ -129,10 +132,22 @@
 
     <!-- TAB 1: ASISTENCIAS -->
     <div id="sec-asist" class="card">
-      <div class="topbar" style="margin-bottom:8px;">
+      <div class="topbar" style="margin-bottom:10px;">
         <h2 style="margin:0;">Registro de asistencias</h2>
-        <button id="btn-export-asist" class="btn-ok btn-sm">Descargar CSV (Excel)</button>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button id="btn-export-resumen" class="btn-warn btn-sm">CSV Resumen Nómina</button>
+          <button id="btn-export-asist" class="btn-ok btn-sm">CSV Detalle (Auditoría)</button>
+        </div>
       </div>
+
+      <div class="quick-row">
+        <button class="chip" data-rango="hoy">Hoy</button>
+        <button class="chip active" data-rango="7d">7 días</button>
+        <button class="chip" data-rango="q1">1ª Quincena</button>
+        <button class="chip" data-rango="q2">2ª Quincena</button>
+        <button class="chip" data-rango="mes">Mes actual</button>
+      </div>
+
       <div class="filters">
         <div>
           <label>Desde</label>
@@ -147,17 +162,30 @@
           <select id="f-emp"><option value="">Todos</option></select>
         </div>
         <div>
+          <label>Ubicación</label>
+          <select id="f-ubi">
+            <option value="">Todas</option>
+            <option value="oficina">Solo en oficina</option>
+            <option value="campo">Solo en campo</option>
+          </select>
+        </div>
+        <div>
           <button id="btn-filtrar" class="btn-full" style="padding:10px;">Filtrar</button>
         </div>
       </div>
+      <div id="resumen-bar" class="small" style="margin-bottom:10px;"></div>
       <div id="lista-asist"><p>Cargando asistencias...</p></div>
     </div>
 
     <!-- TAB 2: VACACIONES Y PERMISOS -->
     <div id="sec-aus" class="card hidden">
       <div class="topbar" style="margin-bottom:8px;">
-        <h2 style="margin:0;">Solicitudes de vacaciones, permisos e IMSS</h2>
+        <h2 style="margin:0;">Vacaciones, permisos e IMSS</h2>
         <button id="btn-export-aus" class="btn-ok btn-sm">Exportar CSV</button>
+      </div>
+      <div class="quick-row">
+        <button class="chip active" data-aus-est="pendiente">Solo pendientes</button>
+        <button class="chip" data-aus-est="todas">Ver todas</button>
       </div>
       <div id="aus-admin-msg" class="status-box hidden"></div>
       <div id="lista-aus" style="margin-top:10px;"><p>Cargando solicitudes...</p></div>
@@ -166,13 +194,36 @@
     <!-- TAB 3: CORRECCIONES -->
     <div id="sec-corr" class="card hidden">
       <h2>Solicitudes de corrección de checada</h2>
+      <div class="quick-row">
+        <button class="chip active" data-corr-est="pendiente">Solo pendientes</button>
+        <button class="chip" data-corr-est="todas">Ver todas</button>
+      </div>
       <div id="corr-admin-msg" class="status-box hidden"></div>
       <div id="lista-corr" style="margin-top:10px;"><p>Cargando correcciones...</p></div>
     </div>
 
     <!-- TAB 4: GEOCERCA Y PERSONAL -->
     <div id="sec-cfg" class="card hidden">
-      <h2>Ubicación de oficina (Geocerca)</h2>
+      <h2>Reglas de puntualidad (para Resumen de Nómina)</h2>
+      <p>Define la hora oficial de entrada y tolerancia que se usarán al exportar el CSV de Resumen de Nómina.</p>
+      <div class="item-card">
+        <div class="filters" style="margin-bottom:0;">
+          <div>
+            <label>Hora de entrada oficial</label>
+            <input id="cfg-hora-ent" type="time" value="09:00" />
+          </div>
+          <div>
+            <label>Tolerancia (minutos)</label>
+            <input id="cfg-tolerancia" type="number" min="0" max="60" value="10" />
+          </div>
+          <div>
+            <button id="btn-guardar-reglas" class="btn-ok btn-full" style="padding:10px;">Guardar reglas</button>
+          </div>
+        </div>
+      </div>
+      <div id="reglas-msg" class="status-box hidden"></div>
+
+      <h2 style="margin-top:20px;">Ubicación de oficina (Geocerca)</h2>
       <p>Define el punto central y el radio en metros para detectar si el personal checa en oficina o en campo.</p>
       <div id="box-geocercas"><p>Cargando geocercas...</p></div>
       <div id="geo-msg" class="status-box hidden"></div>
@@ -206,6 +257,9 @@ let esDueno = false;
 let mapaEmpleados = {};
 let cacheAsistencias = [];
 let cacheAusencias = [];
+let cacheCorrecciones = [];
+let filtroAus = 'pendiente';
+let filtroCorr = 'pendiente';
 
 const $ = (id) => document.getElementById(id);
 
@@ -221,8 +275,32 @@ function mostrarMsg(id, texto, tipo = 'ok') {
 }
 
 function fechaLocalISO(d = new Date()) {
-  const off = d.getTimezoneOffset() * 60000;
-  return new Date(d.getTime() - off).toISOString().slice(0, 10);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function hora24Local(d) {
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  const ss = String(d.getSeconds()).padStart(2, '0');
+  return `${hh}:${mm}:${ss}`;
+}
+
+function diasInclusivos(ini, fin) {
+  if (!ini || !fin) return '';
+  const [y1, m1, d1] = ini.split('-').map(Number);
+  const [y2, m2, d2] = fin.split('-').map(Number);
+  const diff = Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86400000) + 1;
+  return diff > 0 ? diff : 1;
+}
+
+function obtenerReglas() {
+  return {
+    horaEntrada: localStorage.getItem('checador_hora_ent') || '09:00',
+    tolerancia: parseInt(localStorage.getItem('checador_tol') || '10', 10)
+  };
 }
 
 function descargarCSV(nombreArchivo, encabezados, filas) {
@@ -255,6 +333,40 @@ $('btn-logout').addEventListener('click', async () => {
   $('view-login').classList.remove('hidden');
 });
 
+$('btn-guardar-reglas').addEventListener('click', () => {
+  const h = $('cfg-hora-ent').value || '09:00';
+  const t = Math.max(0, parseInt($('cfg-tolerancia').value || '10', 10));
+  localStorage.setItem('checador_hora_ent', h);
+  localStorage.setItem('checador_tol', String(t));
+  mostrarMsg('reglas-msg', `✓ Reglas guardadas: entrada ${h} con ${t} min de tolerancia.`, 'ok');
+});
+
+function aplicarRangoRapido(tipo) {
+  const hoy = new Date();
+  const y = hoy.getFullYear();
+  const m = hoy.getMonth();
+  let ini = new Date(hoy);
+  let fin = new Date(hoy);
+
+  if (tipo === 'hoy') {
+    // mismo día
+  } else if (tipo === '7d') {
+    ini.setDate(hoy.getDate() - 7);
+  } else if (tipo === 'q1') {
+    ini = new Date(y, m, 1);
+    fin = new Date(y, m, 15);
+  } else if (tipo === 'q2') {
+    ini = new Date(y, m, 16);
+    fin = new Date(y, m + 1, 0);
+  } else if (tipo === 'mes') {
+    ini = new Date(y, m, 1);
+    fin = new Date(y, m + 1, 0);
+  }
+
+  $('f-inicio').value = fechaLocalISO(ini);
+  $('f-fin').value = fechaLocalISO(fin);
+}
+
 async function verificarSesion() {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) {
@@ -285,11 +397,11 @@ async function verificarSesion() {
   $('admin-nombre').textContent = emp.nombre_completo;
   $('admin-rol').textContent = `Rol: ${emp.rol.toUpperCase()} · ${esDueno ? 'Control total' : 'Solo lectura y reportes'}`;
 
-  const hoy = new Date();
-  const hace7 = new Date();
-  hace7.setDate(hoy.getDate() - 7);
-  $('f-inicio').value = fechaLocalISO(hace7);
-  $('f-fin').value = fechaLocalISO(hoy);
+  const reglas = obtenerReglas();
+  $('cfg-hora-ent').value = reglas.horaEntrada;
+  $('cfg-tolerancia').value = reglas.tolerancia;
+
+  aplicarRangoRapido('7d');
 
   $('view-login').classList.add('hidden');
   $('view-panel').classList.remove('hidden');
@@ -348,11 +460,14 @@ async function cargarAsistencias() {
   const ini = $('f-inicio').value;
   const fin = $('f-fin').value;
   const empId = $('f-emp').value;
+  const ubi = $('f-ubi').value;
 
-  let q = sb.from('asistencias').select('*').order('secuencia', { ascending: false }).limit(200);
+  let q = sb.from('asistencias').select('*').order('secuencia', { ascending: false }).limit(1000);
   if (ini) q = q.gte('hora_servidor', new Date(ini + 'T00:00:00').toISOString());
   if (fin) q = q.lte('hora_servidor', new Date(fin + 'T23:59:59.999').toISOString());
   if (empId) q = q.eq('empleado_id', empId);
+  if (ubi === 'oficina') q = q.eq('dentro_geocerca', true);
+  if (ubi === 'campo') q = q.eq('dentro_geocerca', false);
 
   const { data, error } = await q;
   if (error) {
@@ -365,14 +480,18 @@ async function cargarAsistencias() {
   const hoyCount = cacheAsistencias.filter(r => fechaLocalISO(new Date(r.hora_servidor)) === hoyStr).length;
   $('kpi-hoy').textContent = hoyCount;
 
+  const enCampo = cacheAsistencias.filter(r => !r.dentro_geocerca).length;
+  $('resumen-bar').textContent = `Mostrando ${cacheAsistencias.length} marcas (${cacheAsistencias.length - enCampo} en oficina · ${enCampo} en campo).`;
+
   if (!cacheAsistencias.length) {
-    $('lista-asist').innerHTML = '<p>Sin checadas registradas en este rango de fechas.</p>';
+    $('lista-asist').innerHTML = '<p>Sin checadas registradas con estos filtros.</p>';
     return;
   }
 
   $('lista-asist').innerHTML = cacheAsistencias.map(r => {
     const emp = mapaEmpleados[r.empleado_id] || { nombre_completo: 'Empleado', numero_empleado: '' };
-    const fechaTxt = new Date(r.hora_servidor).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'medium' });
+    const dt = new Date(r.hora_servidor);
+    const fechaTxt = `${fechaLocalISO(dt)} · ${hora24Local(dt)}`;
     const badgeUbi = r.dentro_geocerca
       ? '<span class="badge b-ok">En oficina</span>'
       : '<span class="badge b-warn">En campo</span>';
@@ -397,19 +516,108 @@ async function cargarAsistencias() {
   }).join('');
 }
 
+// EXPORTAR CSV DETALLE (AUDITORÍA + FÓRMULAS EXCEL)
 $('btn-export-asist').addEventListener('click', () => {
   if (!cacheAsistencias.length) return alert('No hay asistencias en el filtro actual para exportar.');
-  const headers = ['Secuencia', 'No. Empleado', 'Nombre', 'Evento', 'Fecha/Hora Servidor', 'En Oficina', 'Nota Sitio', 'Latitud', 'Longitud', 'Offline', 'Hash SHA-256'];
-  const rows = cacheAsistencias.map(r => {
+  const headers = [
+    'Secuencia', 'No. Empleado', 'Nombre', 'Evento',
+    'Fecha', 'Hora (24h)', 'En Oficina', 'Nota Sitio',
+    'Latitud', 'Longitud', 'Enlace Maps', 'Offline', 'Hash SHA-256'
+  ];
+  const ordenados = [...cacheAsistencias].sort((a, b) => a.secuencia - b.secuencia);
+  const rows = ordenados.map(r => {
     const emp = mapaEmpleados[r.empleado_id] || {};
+    const dt = new Date(r.hora_servidor);
+    const maps = (r.latitud && r.longitud) ? `https://www.google.com/maps?q=${r.latitud},${r.longitud}` : '';
     return [
       r.secuencia, emp.numero_empleado || '', emp.nombre_completo || '',
-      r.tipo_evento, new Date(r.hora_servidor).toLocaleString('es-MX'),
+      r.tipo_evento, fechaLocalISO(dt), hora24Local(dt),
       r.dentro_geocerca ? 'SI' : 'NO', r.nota_sitio || '',
-      r.latitud || '', r.longitud || '', r.es_offline ? 'SI' : 'NO', r.hash_actual || ''
+      r.latitud || '', r.longitud || '', maps,
+      r.es_offline ? 'SI' : 'NO', r.hash_actual || ''
     ];
   });
-  descargarCSV(`asistencias_${$('f-inicio').value}_a_${$('f-fin').value}.csv`, headers, rows);
+  descargarCSV(`asistencias_detalle_${$('f-inicio').value}_a_${$('f-fin').value}.csv`, headers, rows);
+});
+
+// EXPORTAR CSV RESUMEN DIARIO PARA NÓMINA
+$('btn-export-resumen').addEventListener('click', () => {
+  if (!cacheAsistencias.length) return alert('No hay asistencias en el filtro actual para generar el resumen.');
+  const reglas = obtenerReglas();
+  const [limH, limM] = reglas.horaEntrada.split(':').map(Number);
+  const limTotalMin = limH * 60 + limM;
+
+  const grupos = {};
+  cacheAsistencias.forEach(r => {
+    const dt = new Date(r.hora_servidor);
+    const fecha = fechaLocalISO(dt);
+    const clave = `${r.empleado_id}|${fecha}`;
+    if (!grupos[clave]) grupos[clave] = { empleado_id: r.empleado_id, fecha, eventos: [] };
+    grupos[clave].eventos.push({ ...r, _dt: dt });
+  });
+
+  const headers = [
+    'Fecha', 'No. Empleado', 'Nombre',
+    'Entrada', 'Sal. Comida', 'Reg. Comida', 'Salida',
+    'Min. Comida', 'Horas Netas', 'Puntualidad', 'Estatus Jornada',
+    'Marcas en Campo', 'Sitios / Notas'
+  ];
+
+  const clavesOrdenadas = Object.keys(grupos).sort((a, b) => {
+    const ga = grupos[a], gb = grupos[b];
+    if (ga.fecha !== gb.fecha) return ga.fecha.localeCompare(gb.fecha);
+    const ea = (mapaEmpleados[ga.empleado_id]?.numero_empleado || '');
+    const eb = (mapaEmpleados[gb.empleado_id]?.numero_empleado || '');
+    return ea.localeCompare(eb);
+  });
+
+  const rows = clavesOrdenadas.map(k => {
+    const g = grupos[k];
+    const emp = mapaEmpleados[g.empleado_id] || {};
+    g.eventos.sort((a, b) => a._dt - b._dt);
+
+    const ent = g.eventos.find(e => e.tipo_evento === 'entrada');
+    const sCom = g.eventos.find(e => e.tipo_evento === 'salida_comida');
+    const rCom = [...g.eventos].reverse().find(e => e.tipo_evento === 'regreso_comida');
+    const sal = [...g.eventos].reverse().find(e => e.tipo_evento === 'salida');
+
+    let minComida = 0;
+    if (sCom && rCom && rCom._dt > sCom._dt) {
+      minComida = Math.round((rCom._dt - sCom._dt) / 60000);
+    }
+
+    let horasNetas = '';
+    if (ent && sal && sal._dt > ent._dt) {
+      const totalMin = Math.round((sal._dt - ent._dt) / 60000) - minComida;
+      horasNetas = (Math.max(0, totalMin) / 60).toFixed(2);
+    }
+
+    let puntualidad = 'Sin entrada';
+    if (ent) {
+      const entMin = ent._dt.getHours() * 60 + ent._dt.getMinutes();
+      const diff = entMin - limTotalMin;
+      puntualidad = diff > reglas.tolerancia ? `Retardo (+${diff} min)` : 'Puntual';
+    }
+
+    let estatus = 'Revisar';
+    if (ent && sal) estatus = 'Completa';
+    else if (ent && !sal) estatus = 'Falta salida';
+    else if (!ent && sal) estatus = 'Falta entrada';
+
+    const campoCount = g.eventos.filter(e => !e.dentro_geocerca).length;
+    const notas = [...new Set(g.eventos.map(e => (e.nota_sitio || '').trim()).filter(Boolean))].join(' | ');
+
+    return [
+      g.fecha, emp.numero_empleado || '', emp.nombre_completo || '',
+      ent ? hora24Local(ent._dt) : '',
+      sCom ? hora24Local(sCom._dt) : '',
+      rCom ? hora24Local(rCom._dt) : '',
+      sal ? hora24Local(sal._dt) : '',
+      minComida || '', horasNetas, puntualidad, estatus, campoCount, notas
+    ];
+  });
+
+  descargarCSV(`resumen_nomina_${$('f-inicio').value}_a_${$('f-fin').value}.csv`, headers, rows);
 });
 
 async function cargarAusencias() {
@@ -417,7 +625,7 @@ async function cargarAusencias() {
     .from('solicitudes_ausencia')
     .select('*')
     .order('creado_en', { ascending: false })
-    .limit(100);
+    .limit(200);
 
   if (error) {
     $('lista-aus').innerHTML = `<p style="color:#f87171;">Error: ${esc(error.message)}</p>`;
@@ -426,16 +634,26 @@ async function cargarAusencias() {
 
   cacheAusencias = data || [];
   $('kpi-aus').textContent = cacheAusencias.filter(a => a.estatus === 'pendiente').length;
+  renderAusencias();
+}
 
-  if (!cacheAusencias.length) {
-    $('lista-aus').innerHTML = '<p>No hay solicitudes de vacaciones ni permisos todavía.</p>';
+function renderAusencias() {
+  const visibles = filtroAus === 'pendiente'
+    ? cacheAusencias.filter(a => a.estatus === 'pendiente')
+    : cacheAusencias;
+
+  if (!visibles.length) {
+    $('lista-aus').innerHTML = filtroAus === 'pendiente'
+      ? '<p>No hay solicitudes de vacaciones ni permisos pendientes.</p>'
+      : '<p>No hay solicitudes registradas todavía.</p>';
     return;
   }
 
   const nombres = { VAC: 'Vacaciones', PCG: 'Permiso c/ goce', PSG: 'Permiso s/ goce', INC: 'Incapacidad IMSS' };
-  $('lista-aus').innerHTML = cacheAusencias.map(a => {
+  $('lista-aus').innerHTML = visibles.map(a => {
     const emp = mapaEmpleados[a.empleado_id] || { nombre_completo: 'Empleado', numero_empleado: '' };
     const cls = a.estatus === 'aprobada' ? 'b-ok' : a.estatus === 'rechazada' ? 'b-err' : 'b-warn';
+    const dias = diasInclusivos(a.fecha_inicio, a.fecha_fin);
     const controles = (esDueno && a.estatus === 'pendiente') ? `
       <input id="com-aus-${a.id}" type="text" placeholder="Comentario opcional de Dirección..." style="margin-top:8px;" />
       <div class="item-actions">
@@ -449,7 +667,7 @@ async function cargarAusencias() {
       <div class="item-head">
         <div>
           <strong>${esc(emp.nombre_completo)}</strong> · <span style="color:#60a5fa;">${esc(nombres[a.clave] || a.clave)}</span>
-          <div class="small">Del <strong>${esc(a.fecha_inicio)}</strong> al <strong>${esc(a.fecha_fin)}</strong>${a.folio_imss ? ' · Folio IMSS: ' + esc(a.folio_imss) : ''}</div>
+          <div class="small">Del <strong>${esc(a.fecha_inicio)}</strong> al <strong>${esc(a.fecha_fin)}</strong> (${dias} día${dias === 1 ? '' : 's'})${a.folio_imss ? ' · Folio IMSS: ' + esc(a.folio_imss) : ''}</div>
           ${a.motivo ? `<div class="small" style="margin-top:4px;">Motivo: ${esc(a.motivo)}</div>` : ''}
           ${a.comentario_resolucion ? `<div class="small" style="color:#34d399; margin-top:4px;">Resolución: ${esc(a.comentario_resolucion)}</div>` : ''}
         </div>
@@ -462,13 +680,13 @@ async function cargarAusencias() {
 
 $('btn-export-aus').addEventListener('click', () => {
   if (!cacheAusencias.length) return alert('No hay solicitudes para exportar.');
-  const headers = ['No. Empleado', 'Nombre', 'Clave', 'Fecha Inicio', 'Fecha Fin', 'Folio IMSS', 'Motivo', 'Estatus', 'Comentario'];
+  const headers = ['No. Empleado', 'Nombre', 'Clave', 'Fecha Inicio', 'Fecha Fin', 'Días Naturales', 'Folio IMSS', 'Motivo', 'Estatus', 'Comentario'];
   const rows = cacheAusencias.map(a => {
     const emp = mapaEmpleados[a.empleado_id] || {};
     return [
       emp.numero_empleado || '', emp.nombre_completo || '', a.clave,
-      a.fecha_inicio, a.fecha_fin, a.folio_imss || '', a.motivo || '',
-      a.estatus, a.comentario_resolucion || ''
+      a.fecha_inicio, a.fecha_fin, diasInclusivos(a.fecha_inicio, a.fecha_fin),
+      a.folio_imss || '', a.motivo || '', a.estatus, a.comentario_resolucion || ''
     ];
   });
   descargarCSV(`vacaciones_permisos_${fechaLocalISO()}.csv`, headers, rows);
@@ -479,25 +697,35 @@ async function cargarCorrecciones() {
     .from('solicitudes_correccion')
     .select('*')
     .order('creado_en', { ascending: false })
-    .limit(100);
+    .limit(200);
 
   if (error) {
     $('lista-corr').innerHTML = `<p style="color:#f87171;">Error: ${esc(error.message)}</p>`;
     return;
   }
 
-  const lista = data || [];
-  $('kpi-corr').textContent = lista.filter(c => c.estatus === 'pendiente').length;
+  cacheCorrecciones = data || [];
+  $('kpi-corr').textContent = cacheCorrecciones.filter(c => c.estatus === 'pendiente').length;
+  renderCorrecciones();
+}
 
-  if (!lista.length) {
-    $('lista-corr').innerHTML = '<p>No hay solicitudes de corrección registradas.</p>';
+function renderCorrecciones() {
+  const visibles = filtroCorr === 'pendiente'
+    ? cacheCorrecciones.filter(c => c.estatus === 'pendiente')
+    : cacheCorrecciones;
+
+  if (!visibles.length) {
+    $('lista-corr').innerHTML = filtroCorr === 'pendiente'
+      ? '<p>No hay solicitudes de corrección pendientes.</p>'
+      : '<p>No hay solicitudes de corrección registradas.</p>';
     return;
   }
 
-  $('lista-corr').innerHTML = lista.map(c => {
+  $('lista-corr').innerHTML = visibles.map(c => {
     const emp = mapaEmpleados[c.empleado_id] || { nombre_completo: 'Empleado', numero_empleado: '' };
     const cls = c.estatus === 'aprobada' ? 'b-ok' : c.estatus === 'rechazada' ? 'b-err' : 'b-warn';
-    const fReal = new Date(c.fecha_hora_real).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' });
+    const dt = new Date(c.fecha_hora_real);
+    const fReal = `${fechaLocalISO(dt)} ${hora24Local(dt).slice(0, 5)}`;
     const botones = (esDueno && c.estatus === 'pendiente') ? `
       <div class="item-actions">
         <button class="btn-ok btn-sm btn-res-corr" data-id="${c.id}" data-est="aprobada">Aprobar</button>
@@ -553,6 +781,33 @@ async function cargarGeocercas() {
 }
 
 document.addEventListener('click', async (e) => {
+  const btnRango = e.target.closest('[data-rango]');
+  if (btnRango) {
+    document.querySelectorAll('[data-rango]').forEach(b => b.classList.remove('active'));
+    btnRango.classList.add('active');
+    aplicarRangoRapido(btnRango.dataset.rango);
+    cargarAsistencias();
+    return;
+  }
+
+  const btnAusEst = e.target.closest('[data-aus-est]');
+  if (btnAusEst) {
+    document.querySelectorAll('[data-aus-est]').forEach(b => b.classList.remove('active'));
+    btnAusEst.classList.add('active');
+    filtroAus = btnAusEst.dataset.ausEst;
+    renderAusencias();
+    return;
+  }
+
+  const btnCorrEst = e.target.closest('[data-corr-est]');
+  if (btnCorrEst) {
+    document.querySelectorAll('[data-corr-est]').forEach(b => b.classList.remove('active'));
+    btnCorrEst.classList.add('active');
+    filtroCorr = btnCorrEst.dataset.corrEst;
+    renderCorrecciones();
+    return;
+  }
+
   const btnFoto = e.target.closest('.btn-ver-archivo');
   if (btnFoto) {
     const path = btnFoto.dataset.path;
