@@ -82,6 +82,14 @@
 <body>
 <div class="container">
 
+  <!-- PANTALLA DE BLOQUEO POR LICENCIA -->
+  <div id="view-bloqueo" class="card hidden" style="max-width:440px; margin:40px auto; text-align:center; border-color:var(--err);">
+    <h1 style="color:#f87171;">Servicio Suspendido</h1>
+    <p id="bloq-empresa" style="color:#fff; font-weight:700;"></p>
+    <p id="bloq-msg">Servicio suspendido por vencimiento de licencia. Contacta a soporte técnico.</p>
+    <button id="btn-reintentar-lic" class="btn-sec btn-full" style="margin-top:12px;">Verificar nuevamente</button>
+  </div>
+
   <!-- LOGIN -->
   <div id="view-login" class="card" style="max-width:440px; margin:30px auto;">
     <h1>Panel de Dirección y Nómina</h1>
@@ -257,6 +265,7 @@ const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 let adminEmp = null;
 let esDueno = false;
+let nombreEmpresa = '';
 let mapaEmpleados = {};
 let cacheAsistencias = [];
 let cacheAusencias = [];
@@ -290,6 +299,39 @@ function hora24Local(d) {
   const ss = String(d.getSeconds()).padStart(2, '0');
   return `${hh}:${mm}:${ss}`;
 }
+
+function mostrarBloqueo(empresa, mensaje) {
+  $('view-login').classList.add('hidden');
+  $('view-panel').classList.add('hidden');
+  $('bloq-empresa').textContent = empresa || '';
+  $('bloq-msg').textContent = mensaje || 'Servicio suspendido por vencimiento de licencia. Contacta a soporte técnico.';
+  $('view-bloqueo').classList.remove('hidden');
+}
+
+async function verificarLicencia() {
+  try {
+    const { data, error } = await sb
+      .from('licencia_sistema')
+      .select('empresa, activa, fecha_vencimiento, mensaje_bloqueo')
+      .eq('id', 1)
+      .single();
+
+    if (error || !data) return true;
+    nombreEmpresa = data.empresa || '';
+    const hoy = fechaLocalISO();
+    const vencida = data.fecha_vencimiento && hoy > data.fecha_vencimiento;
+    if (!data.activa || vencida) {
+      mostrarBloqueo(data.empresa, data.mensaje_bloqueo);
+      return false;
+    }
+    $('view-bloqueo').classList.add('hidden');
+    return true;
+  } catch (e) {
+    return true;
+  }
+}
+
+$('btn-reintentar-lic').addEventListener('click', () => verificarSesion());
 
 function diasInclusivos(ini, fin) {
   if (!ini || !fin) return '';
@@ -395,6 +437,8 @@ function generarFilasResumen() {
 }
 
 $('btn-login').addEventListener('click', async () => {
+  const licOk = await verificarLicencia();
+  if (!licOk) return;
   const email = $('login-email').value.trim();
   const password = $('login-pass').value;
   if (!email || !password) return mostrarMsg('login-msg', 'Ingresa correo y contraseña.', 'err');
@@ -444,6 +488,9 @@ function aplicarRangoRapido(tipo) {
 }
 
 async function verificarSesion() {
+  const licOk = await verificarLicencia();
+  if (!licOk) return;
+
   const { data: { session } } = await sb.auth.getSession();
   if (!session) {
     $('view-panel').classList.add('hidden');
@@ -471,7 +518,7 @@ async function verificarSesion() {
   adminEmp = emp;
   esDueno = emp.rol === 'dueno';
   $('admin-nombre').textContent = emp.nombre_completo;
-  $('admin-rol').textContent = `Rol: ${emp.rol.toUpperCase()} · ${esDueno ? 'Control total' : 'Solo lectura y reportes'}`;
+  $('admin-rol').textContent = `${nombreEmpresa ? nombreEmpresa + ' · ' : ''}Rol: ${emp.rol.toUpperCase()} · ${esDueno ? 'Control total' : 'Solo lectura y reportes'}`;
 
   const reglas = obtenerReglas();
   $('cfg-hora-ent').value = reglas.horaEntrada;
@@ -486,6 +533,8 @@ async function verificarSesion() {
 }
 
 async function cargarTodo() {
+  const licOk = await verificarLicencia();
+  if (!licOk) return;
   await cargarEmpleados();
   await Promise.all([
     cargarAsistencias(),
@@ -633,9 +682,12 @@ $('btn-export-pdf').addEventListener('click', async () => {
     doc.setFillColor(15, 23, 42);
     doc.rect(0, 0, 279.4, 24, 'F');
     doc.setTextColor(255, 255, 255);
-    doc.setFontSize(14);
+    doc.setFontSize(13.5);
     doc.setFont('helvetica', 'bold');
-    doc.text('REPORTE OFICIAL DE ASISTENCIA Y NÓMINA', 12, 10);
+    const tituloPdf = nombreEmpresa
+      ? `REPORTE OFICIAL DE ASISTENCIA — ${nombreEmpresa.toUpperCase()}`
+      : 'REPORTE OFICIAL DE ASISTENCIA Y NÓMINA';
+    doc.text(tituloPdf, 12, 10);
     doc.setFontSize(8.5);
     doc.setFont('helvetica', 'normal');
     doc.text(`Periodo: ${periodoTxt}   |   Emitido: ${emisionTxt}   |   Por: ${adminEmp.nombre_completo} (${adminEmp.rol.toUpperCase()})`, 12, 16);
