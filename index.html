@@ -60,6 +60,14 @@
 <body>
 <div class="container">
 
+  <!-- PANTALLA DE BLOQUEO POR LICENCIA -->
+  <div id="view-bloqueo" class="card hidden" style="margin-top:40px; text-align:center; border-color:var(--err);">
+    <h1 style="color:#f87171;">Servicio Suspendido</h1>
+    <p id="bloq-empresa" style="color:#fff; font-weight:700;"></p>
+    <p id="bloq-msg">Servicio suspendido por vencimiento de licencia. Contacta a soporte técnico.</p>
+    <button id="btn-reintentar-lic" class="btn-sec btn-full" style="margin-top:12px;">Verificar nuevamente</button>
+  </div>
+
   <!-- LOGIN -->
   <div id="view-login" class="card" style="margin-top:32px;">
     <h1>Checador Digital</h1>
@@ -208,12 +216,54 @@ function esc(txt) {
   return String(txt ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 }
 
+function fechaLocalISO(d = new Date()) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 function mostrarMsg(id, texto, tipo = 'ok') {
   const el = $(id);
   el.textContent = texto;
   el.className = 'status-box ' + (tipo === 'ok' ? 'b-ok' : tipo === 'warn' ? 'b-warn' : 'b-err');
   el.classList.remove('hidden');
 }
+
+function mostrarBloqueo(empresa, mensaje) {
+  detenerCamara();
+  $('view-login').classList.add('hidden');
+  $('view-privacidad').classList.add('hidden');
+  $('view-app').classList.add('hidden');
+  $('bloq-empresa').textContent = empresa || '';
+  $('bloq-msg').textContent = mensaje || 'Servicio suspendido por vencimiento de licencia. Contacta a soporte técnico.';
+  $('view-bloqueo').classList.remove('hidden');
+}
+
+async function verificarLicencia() {
+  if (!navigator.onLine) return true;
+  try {
+    const { data, error } = await sb
+      .from('licencia_sistema')
+      .select('empresa, activa, fecha_vencimiento, mensaje_bloqueo')
+      .eq('id', 1)
+      .single();
+
+    if (error || !data) return true;
+    const hoy = fechaLocalISO();
+    const vencida = data.fecha_vencimiento && hoy > data.fecha_vencimiento;
+    if (!data.activa || vencida) {
+      mostrarBloqueo(data.empresa, data.mensaje_bloqueo);
+      return false;
+    }
+    $('view-bloqueo').classList.add('hidden');
+    return true;
+  } catch (e) {
+    return true;
+  }
+}
+
+$('btn-reintentar-lic').addEventListener('click', () => iniciarSesion());
 
 function distanciaMetros(lat1, lon1, lat2, lon2) {
   const R = 6371000;
@@ -231,16 +281,21 @@ function actualizarReloj() {
 setInterval(actualizarReloj, 1000);
 actualizarReloj();
 
-function actualizarEstadoRed() {
+async function actualizarEstadoRed() {
   const online = navigator.onLine;
   $('badge-net').textContent = online ? 'En línea' : 'Sin señal';
   $('badge-net').className = 'badge ' + (online ? 'b-ok' : 'b-warn');
-  if (online && empleado) sincronizarOffline();
+  if (online && empleado) {
+    const licOk = await verificarLicencia();
+    if (licOk) sincronizarOffline();
+  }
 }
 window.addEventListener('online', actualizarEstadoRed);
 window.addEventListener('offline', actualizarEstadoRed);
 
 $('btn-login').addEventListener('click', async () => {
+  const licOk = await verificarLicencia();
+  if (!licOk) return;
   const email = $('login-email').value.trim();
   const password = $('login-pass').value;
   if (!email || !password) return mostrarMsg('login-msg', 'Ingresa correo y contraseña.', 'err');
@@ -267,6 +322,9 @@ $('btn-aceptar-priv').addEventListener('click', () => {
 });
 
 async function iniciarSesion() {
+  const licOk = await verificarLicencia();
+  if (!licOk) return;
+
   const { data: { session } } = await sb.auth.getSession();
   if (!session) {
     $('view-app').classList.add('hidden');
@@ -436,6 +494,9 @@ document.querySelectorAll('.btn-checar').forEach(btn => {
 });
 
 async function registrarChecada(tipo) {
+  const licOk = await verificarLicencia();
+  if (!licOk) return;
+
   const nota = $('nota-sitio').value.trim();
   if (!dentroGeocerca && !nota) {
     return mostrarMsg('checar-msg', 'Estás en campo: escribe el cliente, planta o servicio antes de checar.', 'err');
